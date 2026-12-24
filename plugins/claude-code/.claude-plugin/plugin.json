@@ -1,0 +1,8 @@
+{
+  "name": "changepulse",
+  "version": "0.1.0-dev.0",
+  "description": "Ask about your recent git work: daily summaries, standup updates and what changed between commits. Runs on your computer and only reads repositories you allow.",
+  "author": { "name": "ChangePulse contributors" },
+  "license": "Apache-2.0",
+  "keywords": ["git", "standup", "changelog", "productivity"]
+}

@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_LOCKED: "1"
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --extra dev
+      - run: uv run --no-sync ruff check .
+      - run: uv run --no-sync mypy
+
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13"]
+    env:
+      UV_PYTHON: ${{ matrix.python }}
+      CHANGEPULSE_TEST_GIT: /usr/bin/git
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: git --version
+      - run: uv sync --extra dev
+      - run: uv run --no-sync pytest
+
+  install:
+    # The steps of the installation guide, then a first report on the demo project.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv build
+      - run: uv tool install dist/changepulse-*.whl
+      - run: |
+          export PATH="$(uv tool dir --bin):$PATH"
+          changepulse --version
+          examples/demo/create.sh "$RUNNER_TEMP/demo"
+          source "$RUNNER_TEMP/demo/env.sh"
+          cd "$RUNNER_TEMP/demo/shop"
+          changepulse init --yes --author "Maya Rao"
+          changepulse daily
+          changepulse standup --author me
+          changepulse release --base v1.0 --head v1.1 --audience customer

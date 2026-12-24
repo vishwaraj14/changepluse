@@ -1,0 +1,6 @@
+# Copy to .codex/config.toml in your project. Codex reads it only if you trust the project.
+# `command -v changepulse` prints the right path for "command".
+[mcp_servers.changepulse]
+command = "/absolute/path/to/changepulse"
+args = ["mcp"]
+enabled_tools = ["get_activity_summary", "list_recent_activity", "get_daily_report"]

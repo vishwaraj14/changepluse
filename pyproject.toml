@@ -1,0 +1,84 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "changepulse"
+version = "0.1.0.dev0"
+description = "Daily summaries, standup updates and release notes from your local Git history."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "ChangePulse contributors" }]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Operating System :: POSIX :: Linux",
+]
+dependencies = [
+    "typer>=0.16",        # command line
+    "rich>=13.9",         # terminal output
+    "pydantic>=2.12",     # stored release files and MCP arguments
+    "mcp>=2.4,<3",        # official MCP SDK; only its stdio transport is used
+    "platformdirs>=4.2",  # per-OS config and data folders
+    "filelock>=3.13",     # per-repository run lock on Linux, macOS and Windows
+    "tzdata>=2024.1",     # IANA zone data where the OS has none (Windows, slim containers)
+]
+
+[project.urls]
+Repository = "https://github.com/vishwaraj14/changepulse"
+Changelog = "https://github.com/vishwaraj14/changepulse/blob/main/CHANGELOG.md"
+
+[project.scripts]
+changepulse = "changepulse.cli.main:main"
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-cov>=5.0",
+    "ruff>=0.6",
+    "mypy>=1.11",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/changepulse"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "src", "tests", "plugins", "examples", ".agents", "docs", "pyproject.toml", "uv.lock",
+    "README.md", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers", "--strict-config"]
+xfail_strict = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "PTH", "S", "BLE", "PL"]
+ignore = [
+    "PLR0913",  # explicit keyword arguments are clearer than option objects here
+    "PLR2004",  # magic values are fine in a small, documented codebase
+]
+
+[tool.ruff.lint.per-file-ignores]
+"src/changepulse/cli/main.py" = ["PLR0917"]    # Typer turns parameters into options
+"src/changepulse/mcp/server.py" = ["PLR0917"]  # and the MCP SDK into tool arguments
+"src/changepulse/config/settings.py" = ["PLR0912", "PTH111", "PTH117"]
+"src/changepulse/core/dates.py" = ["PTH115"]
+"tests/**" = ["S101", "S603", "PLR0915", "PLC0415"]
+"tests/{compat,unit}/**" = ["E501", "PLR0917", "PLR1714", "RUF028", "S311"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+warn_unreachable = true
+files = ["src", "tests"]

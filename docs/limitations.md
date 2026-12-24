@@ -1,0 +1,60 @@
+# Limitations
+
+What ChangePulse cannot do, and what its reports do not prove.
+
+## Platforms
+
+| Platform | Status |
+|---|---|
+| Linux | Tested, with git 2.30.9, 2.34.1, 2.44.4 and 2.56.1 |
+| macOS | Never tested. The files ChangePulse keeps may be less private there. |
+| Windows | Not supported. Opening a repository is refused. |
+
+## What reports cover
+
+- Only the checked-out branch, and only commits. Uncommitted work and other branches are missing.
+- `search` finds only commits that a daily report has stored.
+- `--author` compares names or a full email. Two people with the same name are not told apart.
+- Each branch has its own starting point, so a commit can be reported once per branch.
+- After a rebase, commits you already saw are listed again as new.
+- Summaries by date read the whole branch, so they are slower in very large repositories.
+
+## What reports do not prove
+
+- **Commit messages are claims.** ChangePulse reports what authors wrote. It does not check what the
+  code does.
+- **Dates can be set by anyone.** They do not prove when work was done.
+- **Line counts do not measure effort or quality.** Do not use them to compare people.
+
+## Release notes
+
+- You choose the range with `--base` and `--head`. ChangePulse does not find the previous version.
+- The checks for unsupported claims are lists of English words. They miss claims in other words or
+  languages.
+- "Only you can approve" protects against mistakes, not against a hostile program that runs as your
+  user. Such a program could imitate a terminal.
+
+## Privacy
+
+- ChangePulse's own commands contact no service. **An AI assistant that you connect sends what it
+  receives to its provider.** See [Privacy](../README.md#privacy).
+- Secrets are recognized by their shape. An ordinary password in a commit message is not recognized.
+- Authors' email addresses are left out, but an address typed in a commit message stays.
+- Reports and history are stored unencrypted, readable only by your user.
+
+## Repositories that are refused
+
+These are refused for safety, even when they are harmless:
+
+- repositories whose Git configuration includes another file (`include.path`)
+- clones made with `--shared` or `--reference`, or with `--separate-git-dir`
+- repositories owned by another user, which includes some container setups
+- SHA-256 repositories
+
+The reasons are in the [architecture notes](architecture.md#limitations).
+
+## AI assistants
+
+Claude Code is tested on Linux. [Codex](integrations/codex.md) and [Cursor](integrations/cursor.md) are
+partially verified: no answer from a signed-in app has been checked. Grok Build has not been tested.
+Cloud versions of these tools cannot reach a server on your computer.

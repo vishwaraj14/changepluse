@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Tooling
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.coverage.*
+
+# Credentials and local environment
+.env
+.env.*
+*.pem
+*.key
+
+# ChangePulse's own local data, if a data folder is ever placed here
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+audit.jsonl
+
+# Downloads and test evidence
+*.tar
+*.tar.*
+*.tgz
+*.zip
+*.log
+*.patch
+*.diff

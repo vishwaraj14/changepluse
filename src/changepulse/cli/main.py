@@ -1,0 +1,496 @@
+"""The ``changepulse`` command line. A thin layer: the work is in ``core``.
+
+Results go to standard output, as Markdown, or as JSON with ``--format json``. Problems go
+to standard error. The exit code is 0 for success, 1 if any repository failed, 2 for misuse.
+"""
+
+from __future__ import annotations
+
+import sys
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from dataclasses import replace
+from datetime import date
+from enum import StrEnum
+from pathlib import Path
+from typing import Annotated, TypeVar
+
+import typer
+from rich.console import Console
+from rich.markdown import Markdown
+from rich.text import Text
+
+from changepulse import __version__
+from changepulse.cli import release as release_ui
+from changepulse.config.paths import Paths
+from changepulse.config.permissions import granted_repositories
+from changepulse.config.settings import Settings, load_settings
+from changepulse.core.access import change_access, create_config, find_repository
+from changepulse.core.daily import DailyRequest, run_daily, utc_now
+from changepulse.core.dates import load_zone, parse_report_date
+from changepulse.core.history import list_reports, report_by_id, reports_of_day, search
+from changepulse.core.release import ReleaseDesk, ReleaseRequest, start_release
+from changepulse.core.release_model import Audience, ReleaseHost, Tone
+from changepulse.core.summary import SummaryRequest, standup, summarize
+from changepulse.models import ChangePulseError, ConfigError, ReportMode
+from changepulse.reports import activity, snapshot
+from changepulse.reports.persist import to_json
+from changepulse.security.redact import safe_diagnostic, visible
+
+app = typer.Typer(
+    add_completion=False,
+    no_args_is_help=True,
+    pretty_exceptions_enable=False,
+    help="Summaries, standups and release notes from your git history. Reports are made on this "
+    "computer, and your repositories are only read.",
+)
+
+
+class Format(StrEnum):
+    MARKDOWN = "markdown"
+    JSON = "json"
+
+
+T = TypeVar("T")
+Repo = Annotated[
+    list[Path] | None,
+    typer.Option("--repo", "-r", help="Repository folder; repeat for several. "
+                 "Default: the one you are in.", show_default=False),
+]  # fmt: skip
+Everything = Annotated[bool, typer.Option("--all", help="Every repository you allowed.")]
+Output = Annotated[Format, typer.Option("--format", "-f", help="Output format.")]
+Zone = Annotated[
+    str | None,
+    typer.Option("--timezone", help="Timezone for day boundaries, such as Asia/Kolkata."),
+]
+Author = Annotated[
+    str | None,
+    typer.Option("--author", help='Only this person: name, email, or "me" (from config.toml).'),
+]
+
+
+def _day(text: str | None) -> date | None:
+    return None if text is None else parse_report_date(text)
+
+
+def _settings(paths: Paths, timezone: str | None = None) -> Settings:
+    settings = load_settings(paths.config_file)
+    if timezone is None:
+        return settings
+    load_zone(timezone)
+    return replace(settings, report=replace(settings.report, timezone=timezone))
+
+
+def _complain(error: ChangePulseError, where: Path | None = None) -> None:
+    prefix = f"{safe_diagnostic(where)}: " if where is not None else ""
+    console = Console(stderr=True, soft_wrap=True)
+    console.print(Text.assemble(("Error: ", "bold red"), f"{prefix}{error.message}"))
+    if error.hint:
+        console.print(Text(f"  {error.hint}"))
+
+
+@contextmanager
+def _errors() -> Iterator[None]:
+    """Turn expected errors into a readable message and exit code 1."""
+    try:
+        yield
+    except ChangePulseError as exc:
+        _complain(exc)
+        raise typer.Exit(1) from None
+
+
+def _show(markdown: str) -> None:
+    """Rendered in a terminal; plain Markdown when the output goes to a file or program."""
+    console = Console()
+    if console.is_terminal:
+        console.print(Markdown(markdown, hyperlinks=False))
+    else:
+        sys.stdout.write(markdown)
+
+
+def _write_json(value: object) -> None:
+    sys.stdout.write(to_json(value).decode("utf-8"))
+
+
+def _repositories(paths: Paths, repo: list[Path] | None, everything: bool) -> list[Path]:
+    if everything:
+        if repo:
+            raise ConfigError("use --repo or --all, not both")
+        allowed = granted_repositories(paths.permissions_file)
+        if not allowed:
+            raise ConfigError(
+                "no repository is allowed yet", hint="run changepulse init in a repository"
+            )
+        return allowed
+    return list(dict.fromkeys(find_repository(r) for r in (repo or [Path()])))
+
+
+def _for_each(
+    repositories: list[Path], work: Callable[[Path], T], *, output: Format,
+    markdown: Callable[[T], str], data: Callable[[T], object],
+) -> None:  # fmt: skip
+    """Do the same for every repository. One that fails does not stop the others."""
+    results: list[object] = []
+    errors: list[object] = []
+    for index, repository in enumerate(repositories):
+        try:
+            done = work(repository)
+            shown = markdown(done) if output is Format.MARKDOWN else data(done)
+        except ChangePulseError as exc:
+            _complain(exc, repository if len(repositories) > 1 else None)
+            errors.append({"repository": repository.name, **exc.to_dict()})
+            continue
+        if output is Format.JSON:
+            results.append(shown)
+        else:
+            _show(("\n" if index and results else "") + str(shown))
+            results.append(None)
+    if output is Format.JSON:
+        _write_json({"results": results, "errors": errors})
+    if errors:
+        raise typer.Exit(1)
+
+
+def _version(value: bool) -> None:
+    if value:
+        typer.echo(f"changepulse {__version__}")
+        raise typer.Exit
+
+
+@app.callback()
+def _options(
+    version: Annotated[
+        bool, typer.Option("--version", callback=_version, is_eager=True, help="Show the version.")
+    ] = False,
+) -> None:
+    pass
+
+
+def _someone_is_there() -> bool:
+    return sys.stdin.isatty()
+
+
+_EXPLANATION = """\
+ChangePulse wants to read the git history of {root}
+
+- It reads commits, authors, dates, messages, file names and line counts. It never
+  changes the repository, runs its code, or connects to a network.
+- It stores that locally in {data}, with anything that looks like a secret removed
+  from messages. It does not store source code.
+- If you connect a coding agent, the agent, and the AI service behind it, receives what it
+  asks ChangePulse for: commit messages, names, file names and counts. These can be sensitive.
+"""
+
+
+@app.command()
+def init(
+    repo: Repo = None,
+    yes: Annotated[bool, typer.Option("--yes", "-y", help="Allow access without asking.")] = False,
+    author: Annotated[
+        str | None, typer.Option("--author", help="Your name as it appears in commits.")
+    ] = None,
+    revoke: Annotated[
+        bool, typer.Option("--revoke", help="Withdraw access. Stored reports are kept.")
+    ] = False,
+    show: Annotated[bool, typer.Option("--list", help="List the allowed repositories.")] = False,
+) -> None:
+    """Allow ChangePulse to read a repository, and create the settings file."""
+    with _errors():
+        paths = Paths.default()
+        settings = _settings(paths)
+        if show:
+            for root in granted_repositories(paths.permissions_file):
+                typer.echo(visible(str(root)))
+            return
+        if author is not None and (not author.strip() or not author.isprintable()):
+            raise ConfigError("the author name must be ordinary text")
+        repositories = _repositories(paths, repo, False)
+        for root in repositories:
+            if not revoke and not yes:
+                typer.echo(_EXPLANATION.format(root=visible(str(root)), data=paths.data_dir))
+                if not _someone_is_there():
+                    raise ConfigError(
+                        "nobody can answer here, so access was not allowed",
+                        hint="run changepulse init in a terminal, or add --yes if you agree",
+                    )
+                typer.confirm("Allow this?", abort=True)
+            change = change_access(
+                root, allowed=not revoke, paths=paths, settings=settings, now=utc_now()
+            )
+            state = "Not allowed" if revoke else "Allowed"
+            again = "" if change.changed else " (no change)"
+            typer.echo(f"{state}: {visible(str(change.root))}{again}")
+        if revoke:
+            return
+        if create_config(paths, author):
+            typer.echo(f"Settings: {paths.config_file}")
+        elif author is not None and author != settings.report.author:
+            typer.echo(f'Your settings file was not changed. Set author = "..." under [report] in '
+                       f"{paths.config_file}")  # fmt: skip
+        typer.echo("Next: changepulse daily, or changepulse summary")
+
+
+@app.command()
+def daily(
+    repo: Repo = None,
+    everything: Everything = False,
+    day: Annotated[
+        str | None,
+        typer.Option("--date", help="Report the commits dated YYYY-MM-DD instead of new ones."),
+    ] = None,
+    start: Annotated[
+        str | None,
+        typer.Option("--from", help="First report only: start after this commit, branch or tag."),
+    ] = None,
+    no_history: Annotated[
+        bool, typer.Option("--no-history", help="Do not use or update history. Needs --date.")
+    ] = False,
+    timezone: Zone = None,
+    output: Output = Format.MARKDOWN,
+) -> None:
+    """Report the commits that are new since the last daily report, and save the report."""
+    with _errors():
+        paths = Paths.default()
+        settings, chosen = _settings(paths, timezone), _day(day)
+        if no_history and chosen is None:
+            raise ConfigError("--no-history needs --date, because new commits are found in history")
+        mode = ReportMode.DISCOVERY if chosen is None else ReportMode.ACTIVITY
+
+        def work(root: Path) -> snapshot.Snapshot:
+            result = run_daily(
+                DailyRequest(root, mode, chosen, start, no_history), paths=paths, settings=settings
+            )
+            Console(stderr=True, soft_wrap=True).print(Text(f"Saved: {result.folder}"))
+            return result.snapshot
+
+        _for_each(_repositories(paths, repo, everything), work, output=output,
+                  markdown=lambda s: snapshot.render_markdown(s).decode("utf-8"),
+                  data=snapshot.as_dict)  # fmt: skip
+
+
+@app.command()
+def summary(
+    repo: Repo = None,
+    everything: Everything = False,
+    day: Annotated[str | None, typer.Option("--date", help="One day, YYYY-MM-DD.")] = None,
+    since: Annotated[str | None, typer.Option("--since", help="First day, YYYY-MM-DD.")] = None,
+    until: Annotated[
+        str | None, typer.Option("--until", help="Last day, included. Default: today.")
+    ] = None,
+    start: Annotated[
+        str | None,
+        typer.Option("--from", help="Start after this commit, branch or tag (not included)."),
+    ] = None,
+    end: Annotated[
+        str | None, typer.Option("--to", help="End at this one (included). Default: HEAD.")
+    ] = None,
+    last: Annotated[int | None, typer.Option("--last", help="The newest N commits.")] = None,
+    author: Author = None,
+    timezone: Zone = None,
+    output: Output = Format.MARKDOWN,
+) -> None:
+    """Summarize today, other days, a commit range, or the last N commits. Saves nothing."""
+    with _errors():
+        paths = Paths.default()
+        settings = _settings(paths, timezone)
+        if day is not None and (since is not None or until is not None):
+            raise ConfigError("use --date, or --since and --until, not both")
+        first, final = _day(day or since), _day(day or until)
+        _for_each(
+            _repositories(paths, repo, everything),
+            lambda root: summarize(
+                SummaryRequest(root, first, final, start, end, last, author),
+                paths=paths, settings=settings,
+            ),
+            output=output, markdown=lambda s: snapshot.render_markdown(s).decode("utf-8"),
+            data=snapshot.as_dict,
+        )  # fmt: skip
+
+
+@app.command("standup")
+def standup_command(
+    repo: Repo = None,
+    everything: Everything = False,
+    day: Annotated[
+        str | None, typer.Option("--date", help="Day of the standup. Default: today.")
+    ] = None,
+    author: Author = None,
+    timezone: Zone = None,
+    output: Output = Format.MARKDOWN,
+) -> None:
+    """Prepare a standup update: today's commits and those of the last active day before."""
+    with _errors():
+        paths = Paths.default()
+        settings, chosen = _settings(paths, timezone), _day(day)
+        _for_each(
+            _repositories(paths, repo, everything),
+            lambda root: standup(root, day=chosen, author=author, paths=paths, settings=settings),
+            output=output, markdown=activity.standup_markdown, data=activity.standup_dict,
+        )  # fmt: skip
+
+
+@app.command()
+def report(
+    run_id: Annotated[
+        str | None, typer.Argument(help="A report ID from --list.", show_default=False)
+    ] = None,
+    repo: Repo = None,
+    day: Annotated[str | None, typer.Option("--date", help="Reports made on YYYY-MM-DD.")] = None,
+    show: Annotated[bool, typer.Option("--list", help="List the saved reports.")] = False,
+    output: Output = Format.MARKDOWN,
+) -> None:
+    """Show saved daily reports. Default: the newest day that had changes."""
+    with _errors():
+        paths = Paths.default()
+        settings, chosen = _settings(paths), _day(day)
+        repositories = _repositories(paths, repo, False)
+        if len(repositories) != 1:
+            raise ConfigError("report shows one repository at a time")
+        root = repositories[0]
+        if sum((run_id is not None, chosen is not None, show)) > 1:
+            raise ConfigError("use only one of: a report ID, --date, --list")
+        if show:
+            runs = list_reports(root, paths=paths, settings=settings)
+            if output is Format.JSON:
+                _write_json(
+                    [{"id": r.id, "date": str(r.report_date), "mode": r.mode} for r in runs]
+                )
+                return
+            for run in runs:
+                typer.echo(f"{run.id}  {run.report_date}  {run.mode}")
+            return
+        reports = (
+            [report_by_id(root, run_id, paths=paths, settings=settings)] if run_id is not None
+            else reports_of_day(root, chosen, paths=paths, settings=settings)
+        )  # fmt: skip
+        if output is Format.JSON:
+            _write_json([r.data for r in reports])
+            return
+        for index, stored in enumerate(reports):
+            _show(("\n" if index else "") + stored.markdown())
+
+
+@app.command("search")
+def search_command(
+    text: Annotated[str, typer.Argument(help="Text in a message or file path, or a SHA.")],
+    repo: Repo = None,
+    everything: Everything = False,
+    since: Annotated[str | None, typer.Option("--since", help="From YYYY-MM-DD.")] = None,
+    until: Annotated[str | None, typer.Option("--until", help="To YYYY-MM-DD, included.")] = None,
+    author: Author = None,
+    limit: Annotated[int, typer.Option("--limit", min=1, max=1000)] = 20,
+    output: Output = Format.MARKDOWN,
+) -> None:
+    """Search the commits that daily reports have stored."""
+    with _errors():
+        paths = Paths.default()
+        settings, first, final = _settings(paths), _day(since), _day(until)
+        _for_each(
+            _repositories(paths, repo, everything),
+            lambda root: search(root, text, author=author, since=first, until=final, limit=limit,
+                                paths=paths, settings=settings),
+            output=output, markdown=activity.search_markdown,
+            data=activity.search_dict,
+        )  # fmt: skip
+
+
+@app.command()
+def release(
+    base: Annotated[
+        str | None,
+        typer.Option("--base", help="The previous version: a commit, tag or branch. Not included."),
+    ] = None,
+    head: Annotated[
+        str | None, typer.Option("--head", help="The new version. Included. Default: HEAD.")
+    ] = None,
+    audience: Annotated[
+        Audience, typer.Option("--audience", help="Who will read the notes.")
+    ] = Audience.NON_TECHNICAL,
+    tone: Annotated[Tone, typer.Option("--tone", help="How they should sound.")]
+    = Tone.PROFESSIONAL,
+    label: Annotated[
+        str | None, typer.Option("--label", help='Version name in the title, such as "1.4".')
+    ] = None,
+    repo: Annotated[
+        Path | None, typer.Option("--repo", "-r", help="Default: the one you are in.")
+    ] = None,
+    approve: Annotated[
+        str | None,
+        typer.Option("--approve", metavar="RUN_ID", help="Answer the questions of a draft and "
+                     "approve it. This creates release-notes.md."),
+    ] = None,
+    share: Annotated[
+        str | None,
+        typer.Option("--share", metavar="RUN_ID", help="Allow an AI host to read the full commit "
+                     "messages of one draft."),
+    ] = None,
+    host: Annotated[
+        ReleaseHost, typer.Option("--host", help="With --share: the AI host that may read them.")
+    ] = ReleaseHost.CLAUDE_CODE,
+    show: Annotated[bool, typer.Option("--list", help="List drafts and approved releases.")]
+    = False,
+) -> None:  # fmt: skip
+    """Make release notes for a range of commits. Only creates local files; sends nothing."""
+    with _errors():
+        paths = Paths.default()
+        settings = _settings(paths)
+        root = find_repository(repo or Path())
+        if sum((base is not None, approve is not None, share is not None, show)) != 1:
+            raise ConfigError(
+                "use one of --base, --approve, --share or --list",
+                hint="for example: changepulse release --base v1.0 --head HEAD",
+            )
+        if base is not None:
+            draft = start_release(
+                ReleaseRequest(root, base, head or "HEAD", audience, tone, label),
+                paths=paths, settings=settings,
+            )  # fmt: skip
+            release_ui.show_draft(draft)
+            return
+        desk = ReleaseDesk(root, paths=paths, settings=settings)
+        if show:
+            release_ui.list_releases(desk)
+            return
+        if not _someone_is_there():
+            raise ConfigError(
+                "this needs your own answers, so it only works in a terminal",
+                hint="run the same command yourself in a terminal",
+            )
+        if share is not None:
+            release_ui.ask_to_share(desk, share, host)
+        elif approve is not None:
+            with desk.review(approve) as review:
+                release_ui.approve(review, _show)
+
+
+@app.command()
+def mcp(
+    repo: Repo = None,
+    release_host: Annotated[
+        ReleaseHost | None,
+        typer.Option("--release-host", help="Also offer the release wording tools, to this AI "
+                     "host. Without it there are only three read-only tools."),
+    ] = None,
+) -> None:  # fmt: skip
+    """Serve the allowed repositories to a coding agent over standard input and output."""
+    # Imported here so that the other commands start quickly.
+    from changepulse.mcp.server import build_server  # noqa: PLC0415
+
+    with _errors():
+        paths = Paths.default()
+        settings = _settings(paths)
+        for folder in repo or []:
+            # Searching upwards from a wrong path could reach some other repository.
+            if not folder.is_dir():
+                raise ConfigError(
+                    f"--repo {folder} is not a folder",
+                    hint="if it contains ${...}, your AI host did not fill it in; write the full "
+                    "path of the project instead",
+                )
+        wanted = [*(repo or [Path()]), *(Path(r) for r in settings.allowed_repos)]
+        repositories = list(dict.fromkeys(find_repository(r) for r in wanted))
+        build_server(repositories, paths=paths, release_host=release_host).run(transport="stdio")
+
+
+def main() -> None:
+    app()

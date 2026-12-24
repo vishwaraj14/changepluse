@@ -1,0 +1,74 @@
+# ChangePulse for Claude Code
+
+Ask Claude about your recent git work. ChangePulse runs on your computer; Claude Code sends what
+it receives to Anthropic ([details](#what-claude-receives)). The plugin is not in a plugin
+marketplace: you load it from a copy of this repository.
+
+## Install
+
+[Install ChangePulse](../../docs/installation.md) first. You also need Claude Code.
+
+## Allow a repository
+
+In the project you want to ask about:
+
+```sh
+changepulse init --author "Your Name"
+```
+
+Use your name as it appears in your commits, so that "my commits" works.
+
+## Start Claude Code with the plugin
+
+```sh
+claude --plugin-dir /path/to/changepulse/plugins/claude-code
+```
+
+Then ask, for example:
+
+- What did I work on today?
+- Summarize my last five commits.
+- Prepare my standup update.
+- What changed between v1.0 and HEAD?
+
+`/changepulse:daily-summary` and `/changepulse:release-notes` start the skills directly. `/mcp` shows whether the server runs.
+
+## Release notes
+
+1. In a terminal: `changepulse release --base v1.3 --head HEAD --audience business`
+2. In a terminal: `changepulse release --share RUN_ID`, if you agree to share the full messages
+3. In Claude Code: "Improve the wording of release RUN_ID"
+4. In a terminal: `changepulse release --approve RUN_ID`
+
+Claude can only change the draft wording of that run. It cannot answer the questions, approve,
+or create `release-notes.md`. Steps 2 and 3 are optional.
+
+## What Claude receives
+
+Commit SHAs, messages' first lines, author names, dates, file names and line counts, with
+recognizable secrets removed. Never source files or authors' email addresses. Full commit messages are given only
+for a release you allowed with `--share`, one release at a time. Claude Code
+sends what it receives to Anthropic, as it does with everything in a conversation.
+
+By default the server offers only the project you started Claude Code in. To add others, allow
+them with `changepulse init` and list them in `config.toml` (its path is shown by
+`changepulse init`):
+
+```toml
+allowed_repos = ["/path/to/other-project"]
+```
+
+## Problems
+
+| You see | Do this |
+|---|---|
+| The server does not start | Check that `changepulse --version` works in the same terminal |
+| `setup_required` | Run `changepulse init` in the project |
+| `consent_required` | Run `changepulse release --share RUN_ID` in a terminal, if you agree |
+| "does not know your name" | Set `author = "Your Name"` under `[report]` in `config.toml` |
+
+## Remove
+
+Leave out `--plugin-dir`, then run `uv tool uninstall changepulse`. Your settings, history and
+reports stay; `changepulse init` and `changepulse daily` print the folders if you want to delete
+them.

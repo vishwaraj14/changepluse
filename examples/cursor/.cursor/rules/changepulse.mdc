@@ -1,0 +1,10 @@
+---
+description: Questions about recent git work, daily summaries, standups, or what changed between commits, using ChangePulse
+alwaysApply: false
+---
+
+- Answer from the ChangePulse MCP tools: `get_activity_summary`, `list_recent_activity` and
+  `get_daily_report`. Do not run git in the terminal instead.
+- Follow the skill `changepulse-daily-summary` in `.agents/skills/` if it is there.
+- Give the short commit SHA for every item, and use only what the tools returned.
+- On `setup_required`, tell the user to run `changepulse init`. Do not run it for them.

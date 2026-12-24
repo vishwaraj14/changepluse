@@ -8,8 +8,8 @@ approach before you write it.
 You need Linux, git and [uv](https://docs.astral.sh/uv/getting-started/installation/).
 
 ```sh
-git clone https://github.com/vishwaraj14/changepulse.git
-cd changepulse
+git clone https://github.com/vishwaraj14/changepluse.git
+cd changepluse
 uv sync --extra dev
 ```
 

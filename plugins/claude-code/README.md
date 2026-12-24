@@ -69,6 +69,6 @@ allowed_repos = ["/path/to/other-project"]
 
 ## Remove
 
-Leave out `--plugin-dir`, then run `uv tool uninstall changepulse`. Your settings, history and
+Leave out `--plugin-dir`, then run `uv tool uninstall changepulse-dev`. Your settings, history and
 reports stay; `changepulse init` and `changepulse daily` print the folders if you want to delete
 them.

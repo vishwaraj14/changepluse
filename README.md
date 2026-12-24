@@ -14,8 +14,8 @@ changes them.
 - **Technical changelogs** that list every commit of a release once
 - **Answers in your AI coding assistant**, through a local MCP server
 
-> **Status: early development, tested on Linux.** There is no published package; you install it
-> from this repository. See [what works today](#what-works-today).
+> **Status: early development, tested on Linux.** See
+> [what works today](#what-works-today).
 
 ## What you get
 
@@ -67,15 +67,14 @@ You need Linux, git and [uv](https://docs.astral.sh/uv/getting-started/installat
 provides Python if you do not have version 3.11 or later.
 
 ```sh
-git clone https://github.com/vishwaraj14/changepulse.git
-cd changepulse
-uv build
-uv tool install dist/changepulse-*.whl
+uv tool install changepulse-dev
 changepulse --version
 ```
 
+The package is called `changepulse-dev`; the command is `changepulse`.
+
 If `changepulse` is not found, run `uv tool update-shell` and open a new terminal. The
-[installation guide](docs/installation.md) covers pip, updating and removing.
+[installation guide](docs/installation.md) covers pip, installing from source, updating and removing.
 
 ## Your first report
 
@@ -146,7 +145,7 @@ three read-only tools and only the repositories you allowed.
 |---|---|
 | **Implemented and tested** (Linux) | Daily reports, standups, summaries, search, release notes and changelogs, the MCP server, the Claude Code plugin |
 | **Partially verified** | Codex and Cursor, as described above |
-| **Not yet supported** | Windows (opening a repository is refused), macOS (never tested), uncommitted work, SHA-256 repositories, a published package |
+| **Not yet supported** | Windows (opening a repository is refused), macOS (never tested), uncommitted work, SHA-256 repositories |
 
 ChangePulse reports what commit messages say. It does not check what the code does, and commit
 dates can be set by anyone. The [limitations](docs/limitations.md) are worth reading before you

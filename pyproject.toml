@@ -1,22 +1,27 @@
 [build-system]
-requires = ["hatchling>=1.24"]
+requires = ["hatchling>=1.24", "hatch-fancy-pypi-readme>=24.1"]
 build-backend = "hatchling.build"
 
 [project]
-name = "changepulse"
-version = "0.1.0.dev0"
+name = "changepulse-dev"
+version = "0.1.0"
 description = "Daily summaries, standup updates and release notes from your local Git history."
-readme = "README.md"
+dynamic = ["readme"]
 requires-python = ">=3.11"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 authors = [{ name = "ChangePulse contributors" }]
+keywords = ["git", "changelog", "release-notes", "standup", "mcp", "cli"]
 classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Operating System :: POSIX :: Linux",
+    "Topic :: Software Development :: Version Control :: Git",
 ]
 dependencies = [
     "typer>=0.16",        # command line
@@ -29,8 +34,10 @@ dependencies = [
 ]
 
 [project.urls]
-Repository = "https://github.com/vishwaraj14/changepulse"
-Changelog = "https://github.com/vishwaraj14/changepulse/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/vishwaraj14/changepluse"
+Issues = "https://github.com/vishwaraj14/changepluse/issues"
+Repository = "https://github.com/vishwaraj14/changepluse"
+Changelog = "https://github.com/vishwaraj14/changepluse/blob/main/CHANGELOG.md"
 
 [project.scripts]
 changepulse = "changepulse.cli.main:main"
@@ -42,6 +49,15 @@ dev = [
     "ruff>=0.6",
     "mypy>=1.11",
 ]
+
+[tool.hatch.metadata.hooks.fancy-pypi-readme]
+content-type = "text/markdown"
+fragments = [{ path = "README.md" }]
+
+# PyPI cannot follow links that are relative to the repository.
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '\]\((?!https?://|#)([^)\s]+)\)'
+replacement = '](https://github.com/vishwaraj14/changepluse/blob/main/\1)'
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/changepulse"]

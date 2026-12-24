@@ -1,6 +1,6 @@
 # Installation
 
-ChangePulse is not on PyPI or in any package manager. You build it from this repository.
+The package on PyPI is called `changepulse-dev`. The command is `changepulse`.
 
 ## What you need
 
@@ -15,36 +15,33 @@ An internet connection is needed once, to download the Python packages that Chan
 ## Install with uv
 
 ```sh
-git clone https://github.com/vishwaraj14/changepulse.git
-cd changepulse
-uv build
-uv tool install dist/changepulse-*.whl
-```
-
-`uv build` creates the package in `dist/`. `uv tool install` installs it with its dependencies in an
-environment of its own, and adds the `changepulse` command.
-
-Check it:
-
-```sh
+uv tool install changepulse-dev
 changepulse --version
 ```
 
-If the command is not found, run `uv tool update-shell` and open a new terminal.
+uv installs it with its dependencies in an environment of its own. If the command is not found, run
+`uv tool update-shell` and open a new terminal.
 
 ## Install with pip
 
 Use a virtual environment:
 
 ```sh
-git clone https://github.com/vishwaraj14/changepulse.git
-cd changepulse
 python3 -m venv ~/.venvs/changepulse
-~/.venvs/changepulse/bin/pip install .
+~/.venvs/changepulse/bin/pip install changepulse-dev
 ~/.venvs/changepulse/bin/changepulse --version
 ```
 
 Then use the full path, or add `~/.venvs/changepulse/bin` to your `PATH`.
+
+## Install from source
+
+```sh
+git clone https://github.com/vishwaraj14/changepluse.git
+cd changepluse
+uv build
+uv tool install dist/changepulse_dev-*.whl
+```
 
 ## Allow a repository and make a report
 
@@ -71,17 +68,16 @@ If `XDG_CONFIG_HOME` or `XDG_DATA_HOME` is set, those folders are used instead.
 
 ## Update
 
-In your copy of this repository:
-
 ```sh
-git pull
-uv tool install --reinstall .
+uv tool upgrade changepulse-dev
 ```
+
+From source, run `git pull` and then `uv tool install --reinstall .` in your copy of the repository.
 
 ## Remove
 
 ```sh
-uv tool uninstall changepulse
+uv tool uninstall changepulse-dev
 ```
 
 Your settings and reports stay. To remove them too, delete the two folders above.

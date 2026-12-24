@@ -57,7 +57,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv build
-      - run: uv tool install dist/changepulse-*.whl
+      - run: uv tool install dist/changepulse_dev-*.whl
       - run: |
           export PATH="$(uv tool dir --bin):$PATH"
           changepulse --version

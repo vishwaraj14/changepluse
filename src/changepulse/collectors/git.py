@@ -182,6 +182,9 @@ _COMMANDS: dict[str, tuple[_Command, ...]] = {
         # `cat-file commit <sha>`: git refuses anything that is not a commit, such as a file.
         _Command(operand=rf"commit|{_SHA}", operands=(2, 2)),
     ),
+    "ls-tree": (  # names of files, never their content
+        _Command(required=frozenset({"-r", "-z", "--full-tree"}), operand=_SHA, operands=(1, 1)),
+    ),
     "symbolic-ref": (
         _Command(required=frozenset({"-q"}), operand="HEAD", operands=(1, 1), exit_codes=_YES_NO),
     ),

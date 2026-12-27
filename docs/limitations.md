@@ -30,6 +30,9 @@ What ChangePulse cannot do, and what its reports do not prove.
 
 - Only Python, JavaScript and TypeScript, and only where the code changed, not what the change means.
 - A file the parser does not fully understand is marked, and its list may have gaps.
+- Related tests are found by reading imports and names. No test is run, and some are missed.
+- Groups of commits are suggestions. In two public projects, a few groups held a commit that did not
+  belong ([details](architecture.md#related-tests-and-groups)).
 - More in [Changed functions and classes](code-changes.md#what-it-does-not-tell-you).
 
 ## Release notes

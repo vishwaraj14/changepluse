@@ -10,6 +10,9 @@ Changes that users of ChangePulse will notice. The format follows
 - `changes`: the functions, classes and methods that commits added, modified or removed, for Python,
   JavaScript and TypeScript. It needs the new `code-intelligence` extra. See
   [Changed functions and classes](docs/code-changes.md).
+- `changes --tests`: the test files that use what a commit changed, with the lines and the import that
+  show it.
+- `activity`: commits grouped by what connects them, with the reason for every connection.
 - `init --code`: a separate permission for reading source code. Repositories you allowed before keep
   their access to commits only.
 

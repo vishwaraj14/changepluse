@@ -26,15 +26,17 @@ from changepulse.config.paths import Paths
 from changepulse.config.permissions import code_access_granted, granted_repositories
 from changepulse.config.settings import Settings, load_settings
 from changepulse.core.access import change_access, create_config, find_repository
+from changepulse.core.activity import group_activity
 from changepulse.core.changes import ChangesRequest, analyze
 from changepulse.core.daily import DailyRequest, run_daily, utc_now
 from changepulse.core.dates import load_zone, parse_report_date
 from changepulse.core.history import list_reports, report_by_id, reports_of_day, search
+from changepulse.core.related import analyze_with_tests
 from changepulse.core.release import ReleaseDesk, ReleaseRequest, start_release
 from changepulse.core.release_model import Audience, ReleaseHost, Tone
 from changepulse.core.summary import SummaryRequest, standup, summarize
 from changepulse.models import ChangePulseError, ConfigError, ReportMode
-from changepulse.reports import activity, snapshot
+from changepulse.reports import activity, groups, snapshot
 from changepulse.reports import changes as code_changes
 from changepulse.reports.persist import to_json
 from changepulse.security.redact import safe_diagnostic, visible
@@ -187,8 +189,9 @@ _CODE_EXPLANATION = """\
 ChangePulse also wants to read source code in {root}
 
 - For the commits you ask about, it reads the changed Python, JavaScript and TypeScript files,
-  to find which functions, classes and methods changed. It does this on this computer, never runs
-  the code, and never opens files such as .env or credentials.
+  to find which functions, classes and methods changed. To find related tests it also reads test
+  files and package index files (such as __init__.py) that did not change. It does this on this
+  computer, never runs the code, and never opens files such as .env or credentials.
 - It keeps names and line numbers. It does not store, show or pass on the source text.
 - If you connect a coding agent, the agent, and the AI service behind it, can receive those names
   and line numbers.
@@ -344,15 +347,57 @@ def changes_command(
         str | None, typer.Option("--to", help="End at this one (included). Default: HEAD.")
     ] = None,
     last: Annotated[int | None, typer.Option("--last", help="The newest N commits.")] = None,
+    tests: Annotated[
+        bool, typer.Option("--tests", help="Also find the tests that use what changed.")
+    ] = False,
     output: Output = Format.MARKDOWN,
 ) -> None:
     """Show which functions, classes and methods commits changed. Saves nothing."""
     with _errors():
         paths = Paths.default()
+        look = analyze_with_tests if tests else analyze
         _for_each(
             _repositories(paths, repo, False),
-            lambda root: analyze(ChangesRequest(root, ref, start, end, last), paths=paths),
+            lambda root: look(ChangesRequest(root, ref, start, end, last), paths=paths),
             output=output, markdown=code_changes.changes_markdown, data=code_changes.changes_dict,
+        )  # fmt: skip
+
+
+@app.command("activity")
+def activity_command(
+    repo: Repo = None,
+    everything: Everything = False,
+    since: Annotated[str | None, typer.Option("--since", help="First day, YYYY-MM-DD.")] = None,
+    until: Annotated[
+        str | None, typer.Option("--until", help="Last day, included. Default: today.")
+    ] = None,
+    start: Annotated[
+        str | None,
+        typer.Option("--from", help="Start after this commit, branch or tag (not included)."),
+    ] = None,
+    end: Annotated[
+        str | None, typer.Option("--to", help="End at this one (included). Default: HEAD.")
+    ] = None,
+    last: Annotated[
+        int | None, typer.Option("--last", help="The newest N commits. Default: 20.")
+    ] = None,
+    author: Author = None,
+    timezone: Zone = None,
+    output: Output = Format.MARKDOWN,
+) -> None:
+    """Group commits that belong together, with the reasons and related tests. Saves nothing."""
+    with _errors():
+        paths = Paths.default()
+        settings, first, final = _settings(paths, timezone), _day(since), _day(until)
+        if (first, final, start, end, last) == (None,) * 5:
+            last = 20
+        _for_each(
+            _repositories(paths, repo, everything),
+            lambda root: group_activity(
+                SummaryRequest(root, first, final, start, end, last, author),
+                paths=paths, settings=settings,
+            ),
+            output=output, markdown=groups.groups_markdown, data=groups.groups_dict,
         )  # fmt: skip
 
 

@@ -52,7 +52,7 @@ def today(lab: Lab, repo: Path, message: str) -> str:
 def test_help_and_version(shell: Shell) -> None:
     text = shell("--help").output
     for command in ("init", "daily", "summary", "report", "standup", "search", "release", "mcp",
-                    "changes"):  # fmt: skip
+                    "changes", "activity"):  # fmt: skip
         assert command in text
         assert "Usage" in shell(command, "--help").output
     assert shell("--version").output.startswith("changepulse ")

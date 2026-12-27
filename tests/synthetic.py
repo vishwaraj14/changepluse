@@ -52,6 +52,14 @@ def login(name, password):
 def logout(session):
     session.user = None
 '''
+LOGIN_TEST = '''\
+from auth.login import login
+
+
+def test_login():
+    assert login("ann", "secret")
+    assert not login("ann", "")
+'''
 CART_1 = '''\
 export interface Item { price: number }
 
@@ -89,7 +97,7 @@ STEPS = (
     }),
     Step("Maya", "Add session expiry handling", {"src/auth/session.py": SESSION_2}),
     Step("Sam", "Update login tests", {
-        "tests/test_login.py": "def test_login():\n    assert True\n",
+        "tests/test_login.py": LOGIN_TEST,
     }),
     Step("Maya", "Fix session refresh", {"src/auth/session.py": SESSION_3}),
     Step("Lin", "Show prices with two decimals", {"src/cart.ts": CART_2}),
@@ -133,13 +141,13 @@ EXPECTED: dict[str, set[tuple[str, str, str, str]]] = {
 }
 
 
-def build(lab: Lab, name: str = "shop") -> Path:
+def build(lab: Lab, name: str = "shop", steps: tuple[Step, ...] = STEPS) -> Path:
     """The repository, with one commit an hour."""
     repo = lab.tmp / name
     repo.mkdir()
     lab.plain(repo, "init", "-q")
     lab.plain(repo, "symbolic-ref", "HEAD", "refs/heads/main")
-    for hour, step in enumerate(STEPS, start=8):
+    for hour, step in enumerate(steps, start=8):
         if step.move:
             lab.plain(repo, "mv", *step.move)
         if step.delete:

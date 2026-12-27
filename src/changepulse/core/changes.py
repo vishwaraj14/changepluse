@@ -14,6 +14,7 @@ from pathlib import Path
 
 from changepulse.analysis.languages import is_private, language_of
 from changepulse.analysis.parsing import Source, parse_all, parser_installed
+from changepulse.analysis.related_tests import Related
 from changepulse.analysis.symbols import SymbolChange, compare, outside
 from changepulse.analysis.syntax import Parsed
 from changepulse.collectors.collect import collect
@@ -87,6 +88,7 @@ class ChangeAnalysis:
     selection: str
     commits: tuple[CommitAnalysis, ...]  # oldest first
     warnings: tuple[CollectionWarning, ...]
+    tests: tuple[Related, ...] | None = None  # one for each commit, if they were asked for
 
     def limitations(self) -> dict[str, int]:
         """Each reason that applies, and for how many files."""

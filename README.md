@@ -104,6 +104,7 @@ afterwards.
 | `changepulse standup` | Today's commits and those of the last active day before |
 | `changepulse summary` | Today's commits. Also `--date`, `--since` and `--until`, `--from` and `--to`, or `--last 5` |
 | `changepulse changes` | Shows which functions, classes and methods commits changed. Needs an [extra and your permission](docs/code-changes.md). |
+| `changepulse activity` | Groups commits that belong together and says why. Best with the same [extra and permission](docs/code-changes.md#grouped-activity). |
 | `changepulse report` | Shows saved daily reports; `--list` lists them |
 | `changepulse search login` | Searches the commits that daily reports have stored |
 | `changepulse release --base v1.0` | Drafts release notes for everything after `v1.0` |
@@ -139,7 +140,8 @@ three read-only tools and only the repositories you allowed.
   release at a time. This works only with Claude Code.
 - **Source text and authors' email addresses are left out** of reports and of what assistants get.
 - **Source code is read only if you allow it** with `changepulse init --code`, a separate permission.
-  ChangePulse then finds the names and line numbers of changed functions, on your computer. It does
+  ChangePulse then finds the names and line numbers of changed functions and of tests that use them, on
+  your computer. It does
   not store or show the code.
 - Recognizable secrets are removed from commit messages. Anything else someone typed there, such as
   a customer's name or address, stays. Read a report before you share it.
@@ -152,7 +154,7 @@ three read-only tools and only the repositories you allowed.
 | **Partially verified** | Codex and Cursor, as described above |
 | **Not yet supported** | Windows (opening a repository is refused), macOS (never tested), uncommitted work, SHA-256 repositories |
 
-ChangePulse reports what commit messages say and, if you allow it, where the code changed. It does
+ChangePulse reports what commit messages say and, if you allow it, where the code changed. Groups of commits and related tests are suggestions with reasons. It does
 not check what the code does, and commit
 dates can be set by anyone. The [limitations](docs/limitations.md) are worth reading before you
 rely on a report.

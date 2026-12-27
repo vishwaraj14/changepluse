@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from changepulse.collectors.git import REF_FORMAT, GitRepository
 from changepulse.models import (
     CollectionWarning,
+    Commit,
     GitParseError,
     MissingObjectError,
     RangeTooLargeError,
@@ -111,6 +112,14 @@ def between(repo: GitRepository, start: str, end: str) -> CommitRange:
     return CommitRange(
         start, shas, warnings=(CollectionWarning("range_not_linear", message),)
     )
+
+
+def brought_in(repo: GitRepository, merge: Commit) -> tuple[str, ...]:
+    """The commits that a merge added to its first parent. Nothing in a shallow clone, where the
+    answer would be wrong."""
+    if repo.layout.shallow or not merge.is_merge:
+        return ()
+    return _list(repo, f"^{merge.parents[0]}", *merge.parents[1:])
 
 
 def _exists(repo: GitRepository, sha: str) -> bool:

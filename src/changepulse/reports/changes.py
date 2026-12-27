@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from changepulse.analysis.languages import LABELS
+from changepulse.analysis.related_tests import Confidence, Related, RelatedTest
 from changepulse.analysis.symbols import SymbolChange
 from changepulse.analysis.syntax import Symbol
 from changepulse.collectors.patches import Hunk
@@ -14,15 +15,22 @@ from changepulse.core.changes import (
     Level,
 )
 from changepulse.core.dates import format_utc
-from changepulse.reports.snapshot import SCHEMA_VERSION, escape, file_json, file_line
+from changepulse.reports.snapshot import SCHEMA_VERSION, escape, file_json, file_line, plural
 
 _FILES_SHOWN = 30
 _SYMBOLS_SHOWN = 20
+_TESTS_SHOWN, _REASONS_SHOWN = 5, 2
 _NOTE = (
     "Functions, classes and methods come from the syntax of the files, and changed lines from git. "
     "This shows where the code changed, not what the change does or whether it is correct. A "
     "renamed function appears as removed and added."
 )
+TESTS_NOTE = (
+    "Related tests are test files that import a changed file and use what changed in it "
+    "(confirmed), or that use only its class or are only named after it (possible). They were not "
+    "run. A missing test here does not prove that there is none."
+)
+NOT_SEARCHED = "Tests were not looked for in some commits, because their code could not be read."
 LEVELS = {
     Level.METADATA.value: "file name, status and line counts from git",
     Level.DIFF.value: "also which lines changed, from git's diff",
@@ -62,6 +70,49 @@ def _analysis_json(item: FileAnalysis) -> dict[str, object]:
     }
 
 
+def tests_json(related: Related) -> dict[str, object]:
+    return {
+        "searched": related.searched,
+        "test_files_not_readable": related.unread,
+        "tests": [
+            {
+                "path": test.path,
+                "confidence": test.confidence.value,
+                "changed_in_this_commit": test.changed_too,
+                "found_in": "the version before this commit" if test.before else "this commit",
+                "reasons": [
+                    {
+                        "code": r.code, "message": r.text, "path": r.path, "symbol": r.symbol,
+                        "lines": list(r.lines), "import_line": r.import_line,
+                        "test_functions": list(r.tests),
+                    }
+                    for r in test.reasons
+                ],
+            }
+            for test in related.tests
+        ],
+    }  # fmt: skip
+
+
+def commit_json(item: CommitAnalysis, related: Related | None = None) -> dict[str, object]:
+    commit = item.commit
+    return {
+        "sha": commit.sha,
+        "subject": commit.subject,
+        "author": commit.author.name,
+        "author_date": format_utc(commit.author_date.utc),
+        "merge": commit.is_merge,
+        "incomplete": [reason.value for reason in commit.incomplete],
+        "files": [_analysis_json(f) for f in item.files],
+        **({"related_tests": tests_json(related)} if related is not None else {}),
+    }
+
+
+def limitations_json(counts: dict[str, int]) -> list[dict[str, object]]:
+    return [{"code": code, "message": LIMITATIONS[code], "files": files}
+            for code, files in counts.items()]  # fmt: skip
+
+
 def changes_dict(result: ChangeAnalysis) -> dict[str, object]:
     return {
         "schema_version": SCHEMA_VERSION,
@@ -71,24 +122,14 @@ def changes_dict(result: ChangeAnalysis) -> dict[str, object]:
         "selection": result.selection,
         "analysis_levels": LEVELS,
         "note": _NOTE,
-        "limitations": [
-            {"code": code, "message": LIMITATIONS[code], "files": files}
-            for code, files in result.limitations().items()
-        ],
+        **({"tests_note": TESTS_NOTE} if result.tests is not None else {}),
+        "limitations": limitations_json(result.limitations()),
         "warnings": [
             {"code": w.code, "message": w.message, "details": w.details} for w in result.warnings
         ],
         "commits": [
-            {
-                "sha": c.commit.sha,
-                "subject": c.commit.subject,
-                "author": c.commit.author.name,
-                "author_date": format_utc(c.commit.author_date.utc),
-                "merge": c.commit.is_merge,
-                "incomplete": [reason.value for reason in c.commit.incomplete],
-                "files": [_analysis_json(f) for f in c.files],
-            }
-            for c in result.commits
+            commit_json(c, result.tests[i] if result.tests is not None else None)
+            for i, c in enumerate(result.commits)
         ],
     }
 
@@ -118,6 +159,42 @@ def _file_lines(item: FileAnalysis) -> list[str]:
     return lines
 
 
+def _test_lines(test: RelatedTest) -> list[str]:
+    facts = [test.confidence.value]
+    if test.before:
+        facts.append("in the version before this commit")
+    elif test.changed_too:
+        facts.append("changed in this commit too")
+    reasons = [f"        - {escape(r.text)}" for r in test.reasons[:_REASONS_SHOWN]]
+    if len(test.reasons) > _REASONS_SHOWN:
+        more = plural(len(test.reasons) - _REASONS_SHOWN, "more reason")
+        reasons.append(f"        - and {more}, listed with --format json")
+    return [f"    - {escape(test.path)} ({', '.join(facts)})", *reasons]
+
+
+def tests_lines(related: Related, *, possible: bool = True) -> list[str]:
+    """The tests of one commit, as an indented list. Nothing if there are none."""
+    tests = [t for t in related.tests if possible or t.confidence is Confidence.CONFIRMED]
+    if not tests:
+        return []
+    lines = ["", "  Related tests:", ""]
+    for test in tests[:_TESTS_SHOWN]:
+        lines += _test_lines(test)
+    if len(tests) > _TESTS_SHOWN:
+        lines.append(f"    - and {plural(len(tests) - _TESTS_SHOWN, 'more test file')}, listed "
+                     "with --format json")  # fmt: skip
+    return lines
+
+
+def tests_notes(tests: tuple[Related, ...]) -> list[str]:
+    unread = max((t.unread for t in tests), default=0)
+    notes = [] if all(t.searched for t in tests) else [NOT_SEARCHED]
+    if unread:
+        notes.append(f"Up to {unread} test files could not be read in a version, so tests may be "
+                     "missing.")  # fmt: skip
+    return notes
+
+
 def _commit_lines(item: CommitAnalysis) -> list[str]:
     commit = item.commit
     facts = [f"`{commit.sha[:10]}`", escape(commit.author.name) or "unknown author",
@@ -137,13 +214,20 @@ def _commit_lines(item: CommitAnalysis) -> list[str]:
 def changes_markdown(result: ChangeAnalysis) -> str:
     lines = [f"# Code changes: {escape(result.repository)}", "",
              f"{escape(result.ref)} · {escape(result.selection)}"]  # fmt: skip
-    for item in result.commits:
+    for index, item in enumerate(result.commits):
         lines += _commit_lines(item)
+        if result.tests is not None:
+            related = result.tests[index]
+            lines += tests_lines(related)
+            if related.searched and not related.tests and any(f.language for f in item.files):
+                lines += ["", "  No related tests found."]
     if not result.commits:
         lines += ["", "No commits match."]
     notes = [w.message for w in result.warnings]
     notes += [f"{LIMITATIONS[code]} ({count} file{'s' if count > 1 else ''})"
               for code, count in result.limitations().items()]  # fmt: skip
+    notes += tests_notes(result.tests or ())
     if notes:
         lines += ["", "## Please note", "", *(f"- {note}" for note in notes)]
-    return "\n".join([*lines, "", "---", "", _NOTE]) + "\n"
+    return "\n".join([*lines, "", "---", "", _NOTE,
+                      *(["", TESTS_NOTE] if result.tests is not None else [])]) + "\n"  # fmt: skip

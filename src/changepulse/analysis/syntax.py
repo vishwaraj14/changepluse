@@ -15,6 +15,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from changepulse.analysis.references import References, collect_references
+
 if TYPE_CHECKING:
     from tree_sitter import Node, Parser
 
@@ -46,6 +48,7 @@ class Symbol:
 class Parsed:
     symbols: tuple[Symbol, ...]
     syntax_errors: bool
+    references: References | None = None
 
 
 class TooManySymbolsError(Exception):
@@ -161,8 +164,10 @@ class _Open:
     inner: list[tuple[int, int]]
 
 
-def extract(language: str, source: bytes, parser: Parser | None = None) -> Parsed:
-    """Every named symbol, in the order of the file."""
+def extract(
+    language: str, source: bytes, parser: Parser | None = None, *, references: bool = False
+) -> Parsed:
+    """Every named symbol, in the order of the file, and on request what the file refers to."""
     root = (parser or load_parser(language)).parse(source).root_node
     find = GRAMMARS[language].find
     found: list[_Open] = []
@@ -198,4 +203,5 @@ def extract(language: str, source: bytes, parser: Parser | None = None) -> Parse
             item.name, item.kind, item.first_line, item.last_line,
             _checksum([source[item.start : item.body]]), _checksum(pieces),
         ))  # fmt: skip
-    return Parsed(tuple(symbols), root.has_error)
+    return Parsed(tuple(symbols), root.has_error,
+                  collect_references(language, root) if references else None)  # fmt: skip

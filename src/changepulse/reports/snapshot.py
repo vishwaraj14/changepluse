@@ -199,7 +199,7 @@ def _counts(insertions: int, deletions: int) -> str:
     return f"+{insertions} -{deletions}"
 
 
-def _plural(count: int, word: str) -> str:
+def plural(count: int, word: str) -> str:
     return f"{count} {word}" if count == 1 else f"{count} {word}s"
 
 
@@ -234,11 +234,11 @@ def commit_lines(snapshot: Snapshot, commit: Commit, files: Sequence[FileChange]
     if unknown & set(commit.incomplete):
         facts.append("**changed files unknown**")
     elif commit.incomplete:
-        facts.append(f"{_plural(len(files), 'file')}, **line counts unknown**")
+        facts.append(f"{plural(len(files), 'file')}, **line counts unknown**")
     else:
         added, removed = (sum(getattr(f, n) or 0 for f in files) for n in
                           ("insertions", "deletions"))  # fmt: skip
-        facts.append(f"{_plural(len(files), 'file')}, {_counts(added, removed)}")
+        facts.append(f"{plural(len(files), 'file')}, {_counts(added, removed)}")
     labels = snapshot.labels.get(commit.sha, ())
     if labels:
         facts.append(", ".join(escape(label) for label in labels))
@@ -255,14 +255,14 @@ def _summary(snapshot: Snapshot) -> list[str]:
     total = totals(snapshot)
     at_least = "" if total.complete else "at least "
     lines = [
-        f"- {_plural(total.commits, 'commit')} by {_plural(total.authors, 'author')}"
-        + (f", including {_plural(total.merges, 'merge')}" if total.merges else ""),
-        f"- {at_least}{_plural(total.files, 'file')} changed, "
+        f"- {plural(total.commits, 'commit')} by {plural(total.authors, 'author')}"
+        + (f", including {plural(total.merges, 'merge')}" if total.merges else ""),
+        f"- {at_least}{plural(total.files, 'file')} changed, "
         f"{at_least}{_counts(total.insertions, total.deletions)} lines"
         + (" (merges not counted twice)" if total.merges else ""),
     ]
     if snapshot.late:
-        lines.append(f"- {_plural(len(snapshot.late), 'commit')} arrived late")
+        lines.append(f"- {plural(len(snapshot.late), 'commit')} arrived late")
     return lines
 
 
@@ -270,7 +270,7 @@ def _people_and_files(snapshot: Snapshot) -> list[str]:
     people = Counter((c.author.name, c.author.email) for c in snapshot.commits)
     lines = ["", "## Who", ""]
     for (name, _), count in sorted(people.items(), key=lambda p: (-p[1], p[0])):
-        lines.append(f"- {escape(name) or 'unknown author'}: {_plural(count, 'commit')}")
+        lines.append(f"- {escape(name) or 'unknown author'}: {plural(count, 'commit')}")
     merges = {c.sha for c in snapshot.commits if c.is_merge}
     churn: Counter[bytes] = Counter()
     names: dict[bytes, str] = {}
@@ -282,7 +282,7 @@ def _people_and_files(snapshot: Snapshot) -> list[str]:
     if churn:
         ranked = sorted(churn.items(), key=lambda p: (-p[1], p[0]))[:_TOP_FILES]
         lines += ["", "## Most changed files", ""]
-        lines += [f"- {escape(names[path])}: {_plural(count, 'line')}" for path, count in ranked]
+        lines += [f"- {escape(names[path])}: {plural(count, 'line')}" for path, count in ranked]
     return lines
 
 

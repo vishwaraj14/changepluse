@@ -9,8 +9,10 @@ import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from changepulse.analysis import worker
+from changepulse.analysis.references import Import, References
 from changepulse.analysis.syntax import GRAMMARS, Parsed, Symbol
 
 _SECONDS = 30.0
@@ -23,6 +25,7 @@ _GIVE_UP_AFTER = 3
 class Source:
     language: str
     content: bytes
+    references: bool = False
 
 
 def parser_installed() -> bool:
@@ -60,7 +63,8 @@ def parse_all(sources: Sequence[Source], *, seconds: float = _SECONDS) -> list[P
 def _run(batch: Sequence[Source], seconds: float) -> list[Parsed | str]:
     """Answers up to the first file that ended the process."""
     data = b"".join(
-        json.dumps({"language": s.language, "size": len(s.content)}).encode() + b"\n" + s.content
+        json.dumps({"language": s.language, "size": len(s.content), "references": s.references})
+        .encode() + b"\n" + s.content
         for s in batch
     )
     path = json.dumps([p for p in sys.path if Path(p).is_absolute()])
@@ -84,6 +88,20 @@ def _answer(line: bytes) -> Parsed | str:
         data = json.loads(line)
         if "failed" in data:
             return str(data["failed"])
-        return Parsed(tuple(Symbol(*s) for s in data["symbols"]), bool(data["errors"]))
+        return Parsed(tuple(Symbol(*s) for s in data["symbols"]), bool(data["errors"]),
+                      _references(data.get("references")))  # fmt: skip
     except (ValueError, TypeError, KeyError):
         return "parser_failed"
+
+
+def _pairs(data: dict[str, list[list[Any]]]) -> dict[str, list[tuple[int, str]]]:
+    return {name: [(line, text) for line, text in found] for name, found in data.items()}
+
+
+def _references(data: dict[str, Any] | None) -> References | None:
+    if data is None:
+        return None
+    return References(
+        [Import(**i) for i in data["imports"]], [(m, n) for m, n in data["stars"]],
+        data["uses"], _pairs(data["attributes"]), _pairs(data["bindings"]), data["default"],
+    )  # fmt: skip

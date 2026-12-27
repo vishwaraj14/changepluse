@@ -128,6 +128,8 @@ REFUSED: list[tuple[str, tuple[str, ...], list[str] | None]] = [
     ("diff-tree", (*NUMSTAT, "--stdin", "-p"), [A]),
     ("diff-tree", (*(o for o in PATCH if o != "--no-ext-diff"), "--stdin", "--", *CODE_PATHS), [A]),
     ("cat-file", ("--batch",), None), ("cat-file", ("--batch",), ["HEAD:.env"]),
+    ("ls-tree", ("-r", "-z", "--full-tree", "HEAD"), None), ("ls-tree", ("-r", "-z", A), None),
+    ("ls-tree", ("-r", "-z", "--full-tree", A, "folder"), None), ("ls-tree", (A,), None),
     ("cat-file", ("--batch", "--textconv"), [A]), ("cat-file", ("-p", A), None),
 ]  # fmt: skip
 

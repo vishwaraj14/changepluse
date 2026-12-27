@@ -164,7 +164,8 @@ everything, and `commits_omitted` and `files_omitted` say what was left out.
 
 ## Changed functions and classes
 
-`changepulse changes` is the only command that reads source code. It stores nothing.
+`changepulse changes` and `changepulse activity` are the only commands that read source code. They
+store nothing.
 
 ```
 git diff-tree -p ─► changed lines ─┐
@@ -198,6 +199,36 @@ rights. The limits exist only on Linux and macOS.
 
 **File names.** A source file can hold a secret under any name. The list of names that are never opened
 is a precaution. What protects other files is that only names, kinds and line numbers leave the parser.
+
+### Related tests and groups
+
+| Module | Does |
+|---|---|
+| `collectors/trees.py` | Lists the source files of a commit with `git ls-tree` |
+| `analysis/references.py` | In the parser process: imports, used names, and what a method is called on |
+| `analysis/resolve.py` | Follows imports to files of the repository. One that could mean two files leads nowhere. |
+| `analysis/related_tests.py` | Decides which tests are confirmed or possible, with the reason |
+| `core/related.py` | Runs this for each commit, in the version of that commit. For removed code, in its parent's. |
+| `analysis/grouping.py` | The reasons that connect two commits, and the groups |
+| `core/activity.py` | Chooses the commits like `summary` does, and joins everything |
+
+**Groups.** Two commits need one strong reason, or two weak reasons of different kinds. A word,
+function or file that many of the commits share is no reason, and neither is one that a commit with
+more than 25 files or 40 functions touched. Two groups are joined only if at least a third of all pairs
+between them are connected. The limits are constants in `grouping.py`, chosen by reading results.
+
+**How well it works.** This was checked by hand in December 2026 and is not part of the tests:
+
+- *Tests of functions and classes*, in three versions of [Click](https://github.com/pallets/click):
+  the confirmed test files were the same as those found by a separate script that uses Python's own
+  parser. *Methods:* 60 randomly chosen matches were read, and all were calls on the right class. How
+  many are missed was not measured. Nothing was compared with coverage from running the tests.
+- *Groups*, in the last 600 commits of Click: 58 groups. 31 were within one pull request. Of the
+  other 27, 4 held a commit that did not belong and 3 were doubtful, in the judgement of one reader.
+  Click was also used to choose the limits. Most commits that share a large pull request are not
+  grouped.
+- The last 200 commits of [Zod](https://github.com/colinhacks/zod), which has no merge commits, gave
+  31 groups. They were read less closely.
 
 ## Release notes
 

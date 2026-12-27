@@ -1,19 +1,27 @@
 # ChangePlus for Claude Code
 
-Ask Claude about your recent git work. ChangePlus runs on your computer; Claude Code sends what
-it receives to Anthropic ([details](#what-claude-receives)). The plugin is not in a plugin
-marketplace: you load it from a copy of this repository.
+Ask Claude about your repository's history. ChangePlus runs on your computer and reads only the repositories
+you allow; Claude Code sends what it receives to Anthropic ([details](#what-claude-receives)).
+
+## What you need
+
+- Linux, git, and [Claude Code](https://code.claude.com/docs/en/setup).
+- [uv](https://docs.astral.sh/uv/getting-started/installation/), or Python 3.11 or later with pip.
+
+ChangePlus itself needs no account and no API key.
 
 ## Install
 
-[Install ChangePlus](../../docs/installation.md) first. You also need Claude Code.
+**1. ChangePlus.** The plugin starts the program that is on your computer. It does not contain or install it.
 
-The plugin was called `changepulse` before. If you allowed its tools by name, allow them again under
-`mcp__plugin_changeplus_changeplus__`.
+```sh
+uv tool install "changeplus-dev[code-intelligence]"
+changeplus --version
+```
 
-## Allow a repository
+[Installation](../../docs/installation.md) has other ways, and what to do if the command is not found.
 
-In the project you want to ask about:
+**2. Allow a repository.** In the project you want to ask about:
 
 ```sh
 changeplus init --author "Your Name"
@@ -21,21 +29,30 @@ changeplus init --author "Your Name"
 
 Use your name as it appears in your commits, so that "my commits" works.
 
-## Start Claude Code with the plugin
+**3. The plugin:**
 
 ```sh
-claude --plugin-dir /path/to/changeplus/plugins/claude-code
+claude plugin marketplace add vishwaraj14/changepluse
+claude plugin install changeplus@changeplus
 ```
 
-Then ask, for example:
+Then start Claude Code in the project. `/mcp` shows whether the server runs.
 
-- What did I work on today?
-- Summarize my last five commits.
-- Prepare my standup update.
-- What changed between v1.0 and HEAD?
+If you used the plugin under its old name, `changepulse`, and allowed its tools by name, allow them again under
+`mcp__plugin_changeplus_changeplus__`.
 
-`/changeplus:daily-summary`, `/changeplus:repository-history` and `/changeplus:release-notes` start the skills
-directly. `/mcp` shows whether the server runs.
+## Ask
+
+| Skill | Ask, for example |
+|---|---|
+| `/changeplus:daily-report` | What did I work on today? What changed between v1.0 and HEAD? |
+| `/changeplus:standup` | Prepare my standup update. |
+| `/changeplus:repository-history` | Who changed `Session.refresh`, and in which commits? |
+| `/changeplus:release-preparation` | Improve the wording of release RUN_ID. |
+
+Claude chooses the skill from your question. You can also type its name. Claude Code asks before it uses a skill
+for the first time. If you agree, that skill may use the ChangePlus tools it needs without asking for each one.
+With `claude -p` nobody can be asked, so allow the skills there with `--allowedTools "Skill(changeplus:*)"`.
 
 ## Questions about the code's history
 
@@ -85,15 +102,41 @@ allowed_repos = ["/path/to/other-project"]
 
 | You see | Do this |
 |---|---|
-| The server does not start | Check that `changeplus --version` works in the same terminal |
+| The server does not start, or `/mcp` shows it as failed | Run `changeplus --version` in a terminal. If the command is not found, install ChangePlus (step 1). Then start Claude Code again. |
+| `changeplus --version` works, but the server still does not start | The plugin looks in your `PATH`, in uv's folder for commands and in `~/.local/bin`. If ChangePlus is somewhere else, for example in a virtual environment, add that folder to your `PATH` and start Claude Code from that terminal. |
+| You installed ChangePlus, but `claude -p` still has no ChangePlus tools | It tries a failed server again only after 15 minutes. Wait, or start `claude` and reconnect in `/mcp`. |
 | `setup_required` | Run `changeplus init` in the project |
 | `index_not_found` | Run `changeplus index` in the project |
 | `code_access_required` | Run `changeplus init --code`, if you agree, then `changeplus index` |
 | `consent_required` | Run `changeplus release --share RUN_ID` in a terminal, if you agree |
 | "does not know your name" | Set `author = "Your Name"` under `[report]` in `config.toml` |
+| `Plugin "changeplus" not found` | Run `claude plugin marketplace update changeplus`, then install again |
+
+## Update
+
+Update both, so that they fit together, and start Claude Code again:
+
+```sh
+uv tool upgrade changeplus-dev
+claude plugin marketplace update changeplus
+claude plugin update changeplus@changeplus
+```
 
 ## Remove
 
-Leave out `--plugin-dir`, then run `uv tool uninstall changeplus-dev`. Your settings, history and
-reports stay; `changeplus init` and `changeplus daily` print the folders if you want to delete
-them.
+```sh
+claude plugin uninstall changeplus@changeplus
+claude plugin marketplace remove changeplus
+uv tool uninstall changeplus-dev
+```
+
+Your settings, history and reports stay. `changeplus init` and `changeplus daily` print the folders, if you want
+to delete them too.
+
+## Try a copy of this repository
+
+To test a change to the plugin without installing it:
+
+```sh
+claude --plugin-dir /path/to/changepluse/plugins/claude-code
+```

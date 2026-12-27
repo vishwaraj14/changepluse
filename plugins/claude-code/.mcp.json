@@ -1,8 +1,11 @@
 {
   "mcpServers": {
     "changeplus": {
-      "command": "changeplus",
-      "args": ["mcp", "--repo", "${CLAUDE_PROJECT_DIR}", "--release-host", "claude-code"]
+      "command": "sh",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/scripts/start-server.sh",
+        "mcp", "--repo", "${CLAUDE_PROJECT_DIR}", "--release-host", "claude-code"
+      ]
     }
   }
 }

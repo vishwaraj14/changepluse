@@ -38,7 +38,12 @@ ChangePulse is now called **ChangePlus**. The existing commands, options, MCP to
 - `release --audience technical`: every item with its files, functions, tests and status.
 - `release`: at most nine questions for a draft, where 0.1.0 asked about every commit. What the notes say about
   deployment and production comes only from your answer. Drafts from 0.1.0 still open.
-- Claude Code plugin: the skill `repository-history`, for questions about the index.
+- Claude Code plugin: it can be installed from this repository, which is now a plugin marketplace. See
+  [the plugin's page](plugins/claude-code/README.md#install).
+- Claude Code plugin: four skills. `repository-history` answers questions about the index and `standup` prepares
+  a standup. `daily-summary` is now called `daily-report`, and `release-notes` is `release-preparation`.
+- Claude Code plugin: it also finds ChangePlus if Claude Code was not started from a terminal, and says how to
+  install it if it is missing.
 - `backup`: copies the database, lists the copies, or puts one back. A copy is also made automatically before
   a new version changes the database.
 - `init --code`: a separate permission for reading source code. Repositories you allowed before keep

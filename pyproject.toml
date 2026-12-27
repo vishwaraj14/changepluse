@@ -71,7 +71,8 @@ packages = ["src/changeplus"]
 
 [tool.hatch.build.targets.sdist]
 include = [
-    "src", "tests", "compat", "plugins", "examples", ".agents", "docs", "pyproject.toml", "uv.lock",
+    "src", "tests", "compat", "plugins", "examples", ".agents", ".claude-plugin", "docs",
+    "pyproject.toml", "uv.lock",
     "README.md", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md",
 ]
 

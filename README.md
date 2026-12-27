@@ -134,9 +134,16 @@ After [`changeplus index`](docs/index-search.md) it can also answer "Who changed
 tests use this file?" and "What else belongs to this commit?", with the commits and the reasons. See
 [questions about the index](docs/index-search.md#from-an-ai-coding-assistant).
 
+In Claude Code, with ChangePlus installed:
+
+```sh
+claude plugin marketplace add vishwaraj14/changepluse
+claude plugin install changeplus@changeplus
+```
+
 | Assistant | Status | Tested |
 |---|---|---|
-| [Claude Code](plugins/claude-code/README.md) | Tested on Linux | Daily answers and release wording, checked against Git |
+| [Claude Code](plugins/claude-code/README.md) | Tested on Linux | Installing, updating and removing the plugin; its four skills, checked against Git |
 | [Codex](docs/integrations/codex.md) | Partially verified | Codex CLI starts the server and calls the tools. Answers from a signed-in Codex, the IDE extension and the desktop app are not tested. |
 | [Cursor](docs/integrations/cursor.md) | Partially verified | Cursor's command line starts the server and lists the tools. Tool calls, answers and the desktop app are not tested. |
 | Grok Build | Not tested | |

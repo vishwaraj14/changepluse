@@ -35,8 +35,31 @@ settings or your Git configuration.
 | `tests/security` | Hostile repositories and environments |
 | `tests/compat` | What git itself does, on every version you list |
 
-`compat/changepulse-dev` is the package that forwards the old command name. Its version must be the same
-as the main one.
+If you change something in `plugins/claude-code` or `.claude-plugin`, and have Claude Code, also run
+`claude plugin validate . --strict` and `claude plugin validate plugins/claude-code --strict`.
+
+## Change the version
+
+Everything has one version, and `tests/unit/test_versions.py` fails if a place is forgotten. Claude Code gives
+users a new plugin only when the version changes, so change it for every release, even if only the plugin is
+different.
+
+| File | Value |
+|---|---|
+| `pyproject.toml` | `version` |
+| `compat/changepulse-dev/pyproject.toml` | `version`, and the version in `dependencies` |
+| `plugins/claude-code/.claude-plugin/plugin.json` | `version` |
+| `.claude-plugin/marketplace.json` | `version` of the plugin |
+| `uv.lock` | Run `uv lock` |
+
+A final version is written the same everywhere: `0.2.0`. Others are not: `0.2.0.dev0` and `0.2.0rc1` in Python
+are `0.2.0-dev.0` and `0.2.0-rc.1` in the two JSON files.
+
+Use the next patch version for corrections, and the next minor version for new features or for changes that
+users have to react to. `compat/changepulse-dev` is the package that forwards the old command name.
+
+Publish the package on PyPI before the plugin reaches the `main` branch: the plugin's users install the package
+first.
 
 ## Rules that keep ChangePlus safe
 

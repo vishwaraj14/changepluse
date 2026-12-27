@@ -81,9 +81,9 @@ The first `changeplus` command copies what ChangePulse kept, and tells you so:
 
 If you upgrade `changepulse-dev` instead, the `changepulse` command keeps working and starts ChangePlus.
 Your AI assistant's settings can stay as they are, as long as that package is installed. To move them,
-write `changeplus` where they say `changepulse`. In Claude Code, load the plugin again from this
-repository; tools you allowed by name need to be allowed again, because the plugin's name is part of
-theirs.
+write `changeplus` where they say `changepulse`. In Claude Code, install the
+[new plugin](../plugins/claude-code/README.md#install); tools you allowed by name need to be allowed again,
+because the plugin's name is part of theirs.
 
 A `.changepulse.toml` file in a repository is still read if there is no `.changeplus.toml`.
 
@@ -116,6 +116,8 @@ If `XDG_CONFIG_HOME` or `XDG_DATA_HOME` is set, those folders are used instead.
 uv tool upgrade changeplus-dev
 ```
 
+If you use the Claude Code plugin, [update it too](../plugins/claude-code/README.md#update).
+
 From source, run `git pull` and then `uv tool install --reinstall .` in your copy of the repository.
 
 ## Remove
@@ -124,4 +126,5 @@ From source, run `git pull` and then `uv tool install --reinstall .` in your cop
 uv tool uninstall changeplus-dev
 ```
 
+The Claude Code plugin is [removed separately](../plugins/claude-code/README.md#remove).
 Your settings and reports stay. To remove them too, delete the two folders above.

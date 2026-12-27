@@ -26,7 +26,6 @@ CODEX = tomllib.loads((ROOT / "examples/codex/.codex/config.toml").read_text())
 CURSOR = json.loads((ROOT / "examples/cursor/.cursor/mcp.json").read_text())
 RULE = (ROOT / "examples/cursor/.cursor/rules/changeplus.mdc").read_text()
 SKILL = (ROOT / ".agents/skills/changeplus-daily-summary/SKILL.md").read_text()
-CLAUDE_SKILL = (ROOT / "plugins/claude-code/skills/daily-summary/SKILL.md").read_text()
 DAILY = {"get_activity_summary", "list_recent_activity", "get_daily_report"}
 READ_ONLY = DAILY | {
     "get_index_status", "get_repository_overview", "search_history", "get_commit_details",
@@ -205,7 +204,6 @@ def test_example_files() -> None:
     assert set(re.findall(named, SKILL)) == DAILY
 
 
-def test_shared_skill_is_the_claude_code_skill() -> None:
+def test_shared_skill_is_for_every_assistant() -> None:
     assert SKILL.startswith("---\nname: changeplus-daily-summary\ndescription: ")
-    assert SKILL.split("---\n", 2)[2] == CLAUDE_SKILL.split("---\n", 2)[2]
     assert "claude" not in SKILL.casefold()

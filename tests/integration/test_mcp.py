@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import re
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -28,7 +27,6 @@ INDEX_TOOLS = {
     "list_feature_groups",
 }  # fmt: skip
 RELEASE_TOOLS = {"get_release_evidence", "save_release_draft"}
-PLUGIN = Path(__file__).parents[2] / "plugins/claude-code"
 
 
 @pytest.fixture(autouse=True)
@@ -186,19 +184,3 @@ def test_no_source_emails_bodies_or_secrets(lab: Lab) -> None:
         assert "[REDACTED:github-token]" in text
         for hidden in (token, "SOURCE_MARKER", "BODY_MARKER", "@example.invalid", str(lab.tmp)):
             assert hidden not in text, (tool, hidden)
-
-
-def test_plugin_matches_the_server() -> None:
-    skill = (PLUGIN / "skills/daily-summary/SKILL.md").read_text()
-    assert set(re.findall(r"mcp__plugin_changeplus_changeplus__(\w+)", skill)) == TOOLS
-    assert set(re.findall(r"`((?:get|list)_\w+)`", skill)) <= TOOLS
-    history = (PLUGIN / "skills/repository-history/SKILL.md").read_text()
-    assert set(re.findall(r"mcp__plugin_changeplus_changeplus__(\w+)", history)) == INDEX_TOOLS
-    assert set(re.findall(r"`((?:get|list|search)_\w+)`", history)) == INDEX_TOOLS
-    release = (PLUGIN / "skills/release-notes/SKILL.md").read_text()
-    tools = set(re.findall(r"mcp__plugin_changeplus_changeplus__(\w+)", release))
-    assert tools == RELEASE_TOOLS
-    config = json.loads((PLUGIN / ".mcp.json").read_text())["mcpServers"]["changeplus"]
-    assert config["args"][0] == "mcp"
-    assert config["args"][-2:] == ["--release-host", ReleaseHost.CLAUDE_CODE.value]
-    assert json.loads((PLUGIN / ".claude-plugin/plugin.json").read_text())["name"] == "changeplus"

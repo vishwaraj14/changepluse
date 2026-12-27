@@ -47,7 +47,12 @@ What ChangePlus cannot do, and what its reports do not prove.
 
 ## Release notes
 
-- You choose the range with `--base` and `--head`. ChangePlus does not find the previous version.
+- You choose the range with `--base` and `--head`, or with dates. ChangePlus does not find the previous version.
+- Items are only as good as the messages. Without scopes, issue numbers or clear words, related commits stay
+  apart, and a word with several meanings can join commits that only share an area.
+- Deployment is one answer for the whole release. ChangePlus is not connected to any deployment system, and it
+  reads "disabled by default" from messages, not from the code.
+- The wording checks and the words that count as a topic are English.
 - The checks for unsupported claims are lists of English words. They miss claims in other words or
   languages.
 - "Only you can approve" protects against mistakes, not against a hostile program that runs as your

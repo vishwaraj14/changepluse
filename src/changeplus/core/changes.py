@@ -17,7 +17,7 @@ from changeplus.analysis.parsing import Source, parse_all, parser_installed
 from changeplus.analysis.related_tests import Related
 from changeplus.analysis.symbols import SymbolChange, compare, outside
 from changeplus.analysis.syntax import Parsed
-from changeplus.collectors.collect import collect
+from changeplus.collectors.collect import Collected, collect
 from changeplus.collectors.git import GitRepository, open_repository
 from changeplus.collectors.patches import CodeDiff, Hunk, read_code_changes, read_contents
 from changeplus.collectors.ranges import between, latest_commits, read_target
@@ -154,6 +154,14 @@ def analyze_commits(
         batch = found.commits[start : start + _BATCH]
         result += _analyze_batch(repo, batch, files)
     return tuple(result), found.warnings
+
+
+def without_code(found: Collected) -> tuple[CommitAnalysis, ...]:
+    """Commits with what git's list of files alone says, even if reading code is allowed."""
+    files: dict[str, list[FileAnalysis]] = {c.sha: [] for c in found.commits}
+    for change in found.file_changes:
+        files[change.sha].append(_start(change))
+    return tuple(CommitAnalysis(c, tuple(files[c.sha])) for c in found.commits)
 
 
 def _start(change: FileChange) -> FileAnalysis:

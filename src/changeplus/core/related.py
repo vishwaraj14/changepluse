@@ -232,7 +232,7 @@ def relate(
 ) -> Relationships:  # fmt: skip
     """``items`` are oldest first. Those before ``since`` are context: they can be the older side of
     a reason, but their own code is not read. ``code`` keeps what was parsed for the next call."""
-    facts, paths_of = facts_of(items, brought or (lambda commit: _brought(repo, commit)))
+    facts, paths_of = facts_of(items, brought or (lambda commit: brought_by(repo, commit)))
     tests = [_not_searched(item) for item in items]
     reasons: list[tuple[int, int, Reason]] = []
     readable = [i for i in _readable(repo, items) if i >= since and not items[i].commit.is_merge]
@@ -270,7 +270,7 @@ def _not_searched(item: CommitAnalysis) -> Related:
     return Related(searched=not any(f.language for f in item.files))
 
 
-def _brought(repo: GitRepository, commit: Commit) -> tuple[str, ...]:
+def brought_by(repo: GitRepository, commit: Commit) -> tuple[str, ...]:
     try:
         return brought_in(repo, commit)
     except GitError:  # a parent is not in this clone

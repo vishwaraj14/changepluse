@@ -5,13 +5,26 @@ Approval and consent need a person at a terminal. Neither has a flag that skips 
 
 from __future__ import annotations
 
+import re
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, replace
 
 import typer
 
-from changeplus.core.release import DRAFT, Release, ReleaseDesk, Review
-from changeplus.core.release_model import VISIBLE, Audience, Entry, ReleaseHost, Reply, Section
+from changeplus.core.release import DRAFT, Release, ReleaseDesk, Review, suggested, switched_off
+from changeplus.core.release_model import (
+    VISIBLE,
+    Audience,
+    Availability,
+    Change,
+    Entry,
+    Evidence,
+    ReleaseHost,
+    Reply,
+    Section,
+)
+from changeplus.core.release_status import off_by_default
 from changeplus.reports import release as render
 from changeplus.security.redact import visible
 
@@ -21,14 +34,29 @@ _KINDS = {
     "f": (Section.FIXES, "bug fix"),
     "b": (Section.BREAKING, "breaking change"),
     "x": (Section.INTERNAL, "internal, readers will not notice"),
+    "u": (Section.UNCLASSIFIED, "I do not know; the notes will not describe it"),
+}
+_WHERE = {
+    "n": (Availability.NOT_DEPLOYED, "not deployed yet"),
+    "d": (Availability.DEPLOYED, "deployed"),
+    "v": (Availability.VERIFIED, "deployed, and somebody checked it in production"),
+    "u": (Availability.UNKNOWN, "I do not know; the notes will say so"),
+}
+
+_TOLD = frozenset({*VISIBLE, Section.UNCLASSIFIED})
+_MADE_FROM = {
+    "index": "messages, files and code from the index",
+    "code": "messages, files and code",
+    "history": "messages and file names",
 }
 
 SHARING = """\
 Share this release's commit messages with an AI host?
 
 - AI host: {host}. AI provider: {provider}, unless you set up {host} to use another one.
-- The host will receive the full messages of {count} commits. Text that looks like a secret is
-  removed, but messages can still hold private information. ChangePlus sends no source code.
+- The host will receive the full messages of {count} commits, and the names of {names}. Text that
+  looks like a secret is removed, but messages can still hold private information. ChangePlus sends
+  no source code.
 - The host sends what it receives to its AI provider, under your agreement with that provider.
 - This covers only release {run_id} and only {host}. You can say no and write the wording
   yourself.
@@ -43,9 +71,13 @@ def show_draft(release: Release) -> None:
     evidence = release.evidence
     run_id = evidence.run_id
     kinds = Counter(release.section(c).value for c in evidence.changes)
-    _say(f"Draft {run_id}: {len(evidence.changes)} commits after {visible(evidence.base)}, up to "
-         f"and including {visible(evidence.head)}")  # fmt: skip
+    _say(f"Draft {run_id}: {len(evidence.changes)} commits {_span(evidence)}")
     _say("  " + ", ".join(f"{kind}: {n}" for kind, n in kinds.items()))
+    told = {sha for sha, section in release.placed.items() if section in _TOLD}
+    items = sum(not told.isdisjoint(i.commits) for i in release.items)
+    if evidence.source is not None and len(told) > items:
+        _say(f"  {len(told)} commits for readers, put together as {items} items by "
+             f"{_MADE_FROM[evidence.source]}")  # fmt: skip
     _say(f"  {release.folder / DRAFT}")
     _say(f"Questions to answer: {len(release.questions())}")
     _say("Next:")
@@ -53,13 +85,24 @@ def show_draft(release: Release) -> None:
     _say(f"  changeplus release --share {run_id}     optional: let your AI host reword it")
 
 
+def _span(evidence: Evidence) -> str:
+    chosen = evidence.selection
+    if chosen is None:
+        return f"after {visible(evidence.base or '')}, up to and including {visible(evidence.head)}"
+    return (f"dated {chosen.since} to {chosen.until}, both included ({chosen.date_field} date, "
+            f"{chosen.timezone}), in {visible(evidence.head)}")  # fmt: skip
+
+
 def ask_to_share(desk: ReleaseDesk, run_id: str, host: ReleaseHost) -> None:
     release = desk.get(run_id)
     if release.shared_with is host:
         _say(f"Already allowed for this release and {host.label}.")
         return
-    _say(SHARING.format(count=len(release.evidence.changes), run_id=run_id, host=host.label,
-                        provider=host.provider))  # fmt: skip
+    names = "the files they changed" if not release.evidence.code else (
+        "the files, functions, classes and tests they are about"
+    )
+    _say(SHARING.format(names=names, count=len(release.evidence.changes), run_id=run_id,
+                        host=host.label, provider=host.provider))  # fmt: skip
     typer.confirm("Share them for this release?", abort=True)
     desk.share(run_id, host)
     _say(f'Allowed. In {host.label}, ask: "Improve the wording of release {run_id}"')
@@ -80,6 +123,7 @@ def approve(review: Review, show: Callable[[str], None]) -> None:
         _classify(review, again)
         if evidence.audience is not Audience.DEVELOPER:
             _wording(review, again)
+        _switched(review, again)
         _facts(review, again)
         if evidence.audience is not Audience.DEVELOPER:
             _opening(review, again)
@@ -110,82 +154,238 @@ def _choose(question: str, options: tuple[str, ...]) -> str:
 
 
 def _notices(review: Review) -> None:
-    for notice in review.release.evidence.notices:
-        answers = review.release.answers
-        if notice.code in answers.acknowledged:
-            continue
+    answers = review.release.answers
+    unread = [n for n in review.release.evidence.notices if n.code not in answers.acknowledged]
+    if not unread:
+        return
+    for notice in unread:
         _say(f"Notice: {notice.message}")
         if notice.commits:
             more = f" and {len(notice.commits) - 10} more" if len(notice.commits) > 10 else ""
             _say(f"  Commits: {', '.join(s[:7] for s in notice.commits[:10])}{more}")
-        typer.confirm("Have you read this, and is the release still right?", abort=True)
-        codes = (*answers.acknowledged, notice.code)
-        review.save(answers.model_copy(update={"acknowledged": codes}))
+    typer.confirm("Have you read this, and is the release still right?", abort=True)
+    codes = (*answers.acknowledged, *dict.fromkeys(n.code for n in unread))
+    review.save(answers.model_copy(update={"acknowledged": codes}))
+
+
+_ONE_KIND = re.compile(r"(\d+)?([a-z])")
 
 
 def _classify(review: Review, again: bool) -> None:
+    """All changes of an unknown kind in one question."""
     release = review.release
-    for change in release.evidence.changes:
-        decided = release.answers.sections.get(change.sha)
-        if release.section(change) is not Section.UNCLASSIFIED and not (again and decided):
+    waiting = {c.sha for c in release.unclassified()}
+    asked = release.by_item([
+        c for c in release.evidence.changes if c.sha in waiting
+        or (again and c.sha in release.answers.sections and c.section is Section.UNCLASSIFIED)
+    ])  # fmt: skip
+    if not asked:
+        return
+    many = len(asked) > 1
+    these = f"messages of these {len(asked)} changes do" if many else "message of this change does"
+    _say(f"\nThe {these} not say what kind of change {'they are' if many else 'it is'}.")
+    proposed: dict[str, Section] = {}
+    for number, part in enumerate(asked, start=1):
+        first = part.changes[0]
+        _say(f"\n{f'{number}. ' if many else ''}{first.sha[:7]} by {visible(first.author)}")
+        _message(first.message, 3 if many else 12)
+        if first.note:
+            _say(f"  Note: {first.note}")
+        if len(part.changes) > 1:
+            _say(f"  and {len(part.changes) - 1} that belong to it:")
+            for change in part.changes[1:4]:
+                _say(f"  | {change.sha[:7]} {visible(change.subject)}")
+        decided = release.answers.sections.get(first.sha)
+        found = decided or _suggested(release, part.changes)
+        if found is not None:
+            proposed[first.sha] = found
+            _say(f"  {'You said' if decided else 'Suggestion'}: {_letter(found)}")
+    _say("")
+    for key, (_, name) in _KINDS.items():
+        _say(f"    {key} = {name}")
+    left = {p.changes[0].sha: n for n, p in enumerate(asked, start=1)}
+    inside = {p.changes[0].sha: [c.sha for c in p.changes] for p in asked}
+    if many:
+        _say('  Type a number and a letter for each, such as "1n 2x", or one letter for all that '
+             'are left.')  # fmt: skip
+        if proposed:
+            _say('  Type "ok" to agree with the suggestions that are left.')
+    while left:
+        reply = str(typer.prompt("  What are they?" if many else "  What is it?")).casefold()
+        chosen = _kinds(reply.replace(",", " ").split(), left, proposed if many else {})
+        if chosen is None:
+            _say(f"  Please type one of: {', '.join(_KINDS)}{', with a number' if many else ''}")
             continue
-        _say(f"\n{change.sha[:7]} by {visible(change.author)}")
-        _message(change.message)
-        if change.note:
-            _say(f"  Note: {change.note}")
-        if decided is None:
-            _say("  Its message does not say what kind of change this is.")
+        answers = review.release.answers
+        every = {sha: section for first, section in chosen.items() for sha in inside[first]}
+        review.save(answers.model_copy(update={"sections": {**answers.sections, **every}}))
+        left = {sha: n for sha, n in left.items() if sha not in chosen}
+        if left and chosen:
+            _say(f"  Still open: {', '.join(map(str, left.values()))}")
+
+
+def _kinds(
+    parts: list[str], left: dict[str, int], proposed: dict[str, Section]
+) -> dict[str, Section] | None:  # fmt: skip
+    """What the reply says about each change. ``None`` if a part of it is not clear."""
+    if parts == ["ok"] and proposed:
+        return {sha: proposed[sha] for sha in left if sha in proposed}
+    found = [_ONE_KIND.fullmatch(p) for p in parts]
+    if not parts or not all(m and m[2] in _KINDS for m in found):
+        return None
+    numbers = {n: sha for sha, n in left.items()}
+    chosen: dict[str, Section] = {}
+    for match in (m for m in found if m):
+        section = _KINDS[match[2]][0]
+        if match[1] is None:
+            chosen = {**dict.fromkeys(left, section), **chosen}
+        elif int(match[1]) in numbers:
+            chosen[numbers[int(match[1])]] = section
         else:
-            _say(f"  You said: {next(n for s, n in _KINDS.values() if s is decided)}")
-        for key, (_, name) in _KINDS.items():
-            _say(f"    {key} = {name}")
-        suggested = _suggested(release, change.sha)
-        hint = next((k for k, (s, _) in _KINDS.items() if s is suggested), "")
-        if hint and decided is None:
-            _say(f"  Suggestion from the wording: {hint}")
-        choice = _choose("  What is it?", tuple(_KINDS))
-        _classified(review, change.sha, _KINDS[choice][0])
+            return None
+    return chosen
 
 
-def _suggested(release: Release, sha: str) -> Section | None:
-    """An agent's suggestion if there is one, else the hint from the message."""
-    entry = next((e for e in release.wording.entries if sha in e.commits), None)
-    return entry.section if entry else release.evidence.change(sha).suggested
+def _letter(section: Section) -> str:
+    return next((f"{k} = {name}" for k, (s, name) in _KINDS.items() if s is section), "")
 
 
-def _classified(review: Review, sha: str, section: Section) -> None:
+def _suggested(release: Release, changes: Sequence[Change]) -> Section | None:
+    """An agent's suggestion if there is one, else the hint from the messages."""
+    entry = next((e for e in release.wording.entries if changes[0].sha in e.commits), None)
+    return entry.section if entry else suggested(changes)
+
+
+def _internal(review: Review, shas: Sequence[str]) -> None:
     answers = review.release.answers
-    review.save(answers.model_copy(update={"sections": {**answers.sections, sha: section}}))
+    sections = {**answers.sections, **dict.fromkeys(shas, Section.INTERNAL)}
+    review.save(answers.model_copy(update={"sections": sections}))
 
 
-def _message(message: str) -> None:
+def _message(message: str, limit: int = 12) -> None:
     lines = [visible(line) for line in message.strip().splitlines()] or ["(no message)"]
-    for line in lines[:12]:
+    for line in lines[:limit]:
         _say(f"  | {line}")
-    if len(lines) > 12:
-        _say(f"  | ... {len(lines) - 12} more lines")
+    if len(lines) > limit:
+        _say(f"  | ... {len(lines) - limit} more lines")
+
+
+@dataclass(frozen=True, slots=True)
+class _Line:
+    """A sentence to agree with, or commits without one."""
+
+    section: Section
+    commits: tuple[str, ...]
+    text: str | None
+
+
+def _lines(release: Release, again: bool) -> list[_Line]:
+    found = []
+    for entry in release.proposals():
+        confirmed = release.confirmed(entry)
+        if confirmed is None or again:
+            found.append(_Line(entry.section, entry.commits, (confirmed or entry).text))
+    agreed = set(release.answers.left_out)
+    for part in release.unwritten():
+        shas = tuple(c.sha for c in part.changes)
+        if again or not set(shas) <= agreed:
+            found.append(_Line(part.section, shas, None))
+    return found
 
 
 def _wording(review: Review, again: bool) -> None:
-    for entry in review.release.proposals():
-        confirmed = review.release.confirmed(entry)
-        if confirmed is not None and not again:
-            continue
-        changes = [review.release.evidence.change(sha) for sha in entry.commits]
-        name = next(n for s, n in _KINDS.values() if s is entry.section)
-        _say(f"\n{name.capitalize()}: {', '.join(c.sha[:7] for c in changes)}")
-        for change in changes:
-            _message(change.message)
-        internal = entry.section is not Section.BREAKING
-        text = _sentence(review, (confirmed or entry).text, entry.commits, internal=internal)
-        if text is None:
-            for change in changes:
-                _classified(review, change.sha, Section.INTERNAL)
-            continue
-        answers = review.release.answers
-        others = [e for e in answers.entries if not set(e.commits) & set(entry.commits)]
-        new = Entry(section=entry.section, text=text, commits=entry.commits)
-        review.save(answers.model_copy(update={"entries": (*others, new)}))
+    """All sentences in one question. A number changes one of them, and the numbers stay."""
+    lines = dict(enumerate(_lines(review.release, again), start=1))
+    if not lines:
+        return
+    _show_lines(review.release, lines)
+    while lines:
+        _say("\n  Press Enter to agree with all of this, or type a number to see its full messages "
+             "and change it.")  # fmt: skip
+        reply = str(typer.prompt("  Right for your readers?", default="", show_default=False))
+        reply = reply.strip()
+        if reply.isdecimal() and int(reply) in lines:
+            number = int(reply)
+            changed = _change(review, lines[number])
+            if changed is None:
+                del lines[number]
+                _say(f"  {number} is internal now.")
+            else:
+                lines[number] = changed
+                _say(f"  {number}. {visible(changed.text or '')}")
+        elif reply:
+            _say(f"  Please press Enter, or type a number from 1 to {max(lines)}.")
+        elif _agree(review, lines):
+            return
+
+
+def _show_lines(release: Release, lines: Mapping[int, _Line]) -> None:
+    section: Section | None = None
+    left_out = False
+    for number, line in lines.items():
+        if line.text is None and not left_out:
+            left_out = True
+            _say("\nLeft out of the notes, because the messages only have technical words. Type a "
+                 "number to write a sentence:")  # fmt: skip
+        elif line.text is not None and line.section is not section:
+            section = line.section
+            _say(f"\n{_name(section).capitalize()}:")
+        changes = [release.evidence.change(sha) for sha in line.commits]
+        if line.text is not None:
+            _say(f"  {number}. {visible(line.text)}")
+            _say(f"     from {', '.join(c.sha[:7] for c in changes[:8])}"
+                 + (f" and {len(changes) - 8} more" if len(changes) > 8 else ""))  # fmt: skip
+        else:
+            more = f" and {len(changes) - 1} more" if len(changes) > 1 else ""
+            _say(f"  {number}. {changes[0].sha[:7]} {visible(changes[0].subject)}{more}")
+
+
+def _name(section: Section) -> str:
+    return next(n for s, n in _KINDS.values() if s is section)
+
+
+def _agree(review: Review, lines: Mapping[int, _Line]) -> bool:
+    """Keep every sentence shown, after asking about words that their commits do not support."""
+    doubtful = False
+    for number, line in lines.items():
+        found = review.check(line.text, line.commits) if line.text is not None else []
+        for problem in found:
+            _say(f"  {number}: {'Not possible' if problem.strict else 'Check'}: {problem.message}")
+        if any(p.strict for p in found):
+            _say(f"  Type {number} to change it.")
+            return False
+        doubtful |= bool(found)
+    if doubtful and not typer.confirm("  Are these true, and right for your readers?"):
+        return False
+    answers = review.release.answers
+    shown = {sha for line in lines.values() for sha in line.commits}
+    entries = [e for e in answers.entries if not shown & set(e.commits)]
+    entries += [Entry(section=x.section, text=x.text, commits=x.commits)
+                for x in lines.values() if x.text is not None]  # fmt: skip
+    untold = [s for x in lines.values() if x.text is None for s in x.commits]
+    left_out = [*answers.left_out, *untold]
+    review.save(answers.model_copy(update={
+        "entries": tuple(entries), "left_out": tuple(dict.fromkeys(left_out)),
+    }))  # fmt: skip
+    return True
+
+
+def _change(review: Review, line: _Line) -> _Line | None:
+    """The new sentence, or ``None`` if the commits are internal."""
+    for sha in line.commits:
+        _say(f"\n  {sha[:7]}")
+        _message(review.release.evidence.change(sha).message)
+    internal = line.section is not Section.BREAKING
+    text = _sentence(review, line.text, line.commits, internal=internal)
+    if text is None:
+        _internal(review, line.commits)
+        return None
+    answers = review.release.answers
+    others = [e for e in answers.entries if not set(e.commits) & set(line.commits)]
+    new = Entry(section=line.section, text=text, commits=line.commits)
+    left_out = tuple(s for s in answers.left_out if s not in line.commits)
+    review.save(answers.model_copy(update={"entries": (*others, new), "left_out": left_out}))
+    return replace(line, text=text)
 
 
 def _sentence(
@@ -197,6 +397,8 @@ def _sentence(
         _say(f"  Proposed: {visible(proposal)}")
         _say("  Press Enter to accept it, or type your own sentence"
              + (', or "internal" to leave it out of the notes.' if internal else "."))  # fmt: skip
+    elif internal:
+        _say('  Type a sentence, or "internal" if readers will not notice the change.')
     while True:
         text = str(typer.prompt(question, default="", show_default=False)).strip()
         if internal and text.casefold() == "internal":
@@ -217,6 +419,19 @@ def _sentence(
             return text
 
 
+def _switched(review: Review, again: bool) -> None:
+    flagged = switched_off(review.release)
+    answers = review.release.answers
+    if not flagged or (answers.switched is not None and not again):
+        return
+    _say("\nThe messages say that this is off by default:")
+    for change in flagged:
+        _say(f'  {change.sha[:7]} {visible(change.subject)}: "{off_by_default(change)}"')
+    reply = _choose("  Is it switched on for your readers? on / off / unknown",
+                    ("on", "off", "unknown"))  # fmt: skip
+    review.save(answers.model_copy(update={"switched": reply}))
+
+
 def _facts(review: Review, again: bool) -> None:
     """Questions that git cannot answer. The reader is told only what is typed here."""
     release = review.release
@@ -230,6 +445,13 @@ def _facts(review: Review, again: bool) -> None:
         if breaking:
             _say("  This release has a breaking change.")
         _reply(review, "action", none=True, leave_out=False)
+    if release.proposals() and (again or release.answers.availability is None):
+        _say("\nIs this release live for its readers? Commits cannot show this.")
+        for key, (_, name) in _WHERE.items():
+            _say(f"    {key} = {name}")
+        answer = _WHERE[_choose("  Your answer", tuple(_WHERE))][0]
+        answers = review.release.answers
+        review.save(answers.model_copy(update={"availability": answer}))
     if again or review.release.answers.known_issues is None:
         _say("\nAre there any known issues?")
         _reply(review, "known_issues", none=True, leave_out=True)
@@ -284,10 +506,12 @@ def _opening(review: Review, again: bool) -> None:
 
 def _left_out(release: Release) -> None:
     """Nothing is dropped silently: say what the notes do not mention."""
-    counts = Counter(release.section(c) for c in release.evidence.changes)
+    counts = Counter(release.placed.values())
     hidden = [f"{counts[s]} {s}" for s in Section if s not in VISIBLE and counts[s]]
+    technical = sum(len(p.changes) for p in release.unwritten())
+    hidden += [f"{technical} with only technical wording"] if technical else []
     if hidden and release.evidence.audience is not Audience.DEVELOPER:
-        _say(f"Not described in the notes: {', '.join(hidden)} commits. They are all in "
+        _say(f"Commits that the notes do not describe: {', '.join(hidden)}. They are all in "
              "technical-changelog.md and release-notes.json.")  # fmt: skip
 
 

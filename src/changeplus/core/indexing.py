@@ -9,6 +9,7 @@ The result does not depend on the way there: refreshing often gives the same as 
 
 from __future__ import annotations
 
+import json
 import os
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
@@ -43,6 +44,7 @@ from changeplus.core.dates import resolve_report_zone, start_of_day, system_zone
 from changeplus.core.related import CodeMap, facts_of, relate
 from changeplus.core.summary import resolve_author
 from changeplus.models import (
+    ChangePlusError,
     Commit,
     ConfigError,
     HistoryUnavailableError,
@@ -457,6 +459,49 @@ def existing_index(
                 "the index was made by another version of ChangePlus", hint=_MAKE_ONE
             )
         yield repo, index, found[0]
+
+
+@dataclass(frozen=True, slots=True)
+class StoredCommits:
+    """``tests`` are the path, confidence and first reason of the related tests of each commit."""
+
+    commits: list[CommitAnalysis]
+    tests: list[list[tuple[str, str, str]]]
+    reasons: list[tuple[int, int, Reason]]
+
+
+def indexed_commits(
+    repo: GitRepository, shas: Sequence[str], *, paths: Paths, settings: Settings
+) -> StoredCommits | None:
+    """These commits as they were indexed, or ``None`` unless all are on one indexed branch and
+    their code was read. Never makes or changes an index."""
+    try:
+        with _index(repo, paths, settings, read_only=True) as index:
+            found = index.repository(_text(repo.layout.common_dir)) if index is not None else None
+            if index is None or found is None or found[1] != FORMAT:
+                return None
+            known = index.known(found[0])
+            if any(sha not in known or known[sha].code_state != "read" for sha in shas):
+                return None
+            for ref in index.refs(found[0]).values():
+                place = {sha: n for n, sha in enumerate(index.order(ref.id))}
+                if not all(sha in place for sha in shas):
+                    continue
+                read = index.on_branch(ref.id)
+                at = {place[sha]: n for n, sha in enumerate(shas)}
+                ids = [known[sha].id for sha in shas]
+                tests = [
+                    [(t["path"], t["confidence"], str(json.loads(t["reasons"])[0]["text"]))
+                     for t in read.tests(commit=i) if json.loads(t["reasons"])]
+                    for i in ids
+                ]  # fmt: skip
+                reasons = [
+                    (min(at[a], at[b]), max(at[a], at[b]), r) for a, b, r in read.from_code(at)
+                ]
+                return StoredCommits(index.load(ids), tests, reasons)
+    except ChangePlusError:  # damaged, or in use by a newer version: git has everything too
+        return None
+    return None
 
 
 def index_state(

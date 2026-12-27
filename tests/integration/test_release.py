@@ -209,7 +209,7 @@ def test_every_audience_and_tone(world: World, audience: Audience, tone: Tone) -
     assert (data["audience"], data["tone"]) == (audience.value, tone.value)
     assert "Sign in again" in notes
     technical = [world.feature[:10], "feature.py", "feat(", "commit"]
-    if audience is Audience.DEVELOPER:
+    if audience.reads_code:
         assert world.feature[:10] in notes
     else:
         assert not [t for t in technical if t in notes]
@@ -721,7 +721,7 @@ def terminal(world: World, shell: Shell, monkeypatch: pytest.MonkeyPatch) -> Ter
 def test_the_whole_conversation(terminal: Terminal) -> None:
     run_id = terminal.draft("--label", "1.4")
     # "faster" is questioned and refused, then replaced. "none" is typed, never assumed.
-    first = ["i", "Checkout is faster.", "n", "", "", "", "skip", "none", "", "skip", "", ""]
+    first = ["i", "1", "Checkout is faster.", "n", "", "", "skip", "none", "", "u", "skip", "", ""]
     out = terminal("--approve", run_id, answers=[*first, "stop"], exit_code=1)
     assert "is not in the commit messages" in out
     assert "Not approved" in out
@@ -743,13 +743,13 @@ def test_stopping_keeps_the_answers(terminal: Terminal) -> None:
     terminal("--approve", run_id, answers=["f", ""], exit_code=1)  # then the input ends
     release = terminal.world.desk().get(run_id)
     assert release.section(release.evidence.change(terminal.world.plain)) is Section.FIXES
-    assert len(release.answers.entries) == 1
+    assert len(release.answers.entries) == 3
     assert not release.approved
 
 
 def test_only_an_explicit_yes_approves(terminal: Terminal) -> None:
     run_id = terminal.draft("--audience", "developer")
-    answers = ["x", "skip", "", "y", "ok"]
+    answers = ["x", "u", "skip", "", "y", "ok"]
     out = terminal("--approve", run_id, answers=answers, exit_code=1)
     assert out.count("Please type one of") == 2  # an empty answer only asks again
     assert not terminal.world.desk().get(run_id).approved

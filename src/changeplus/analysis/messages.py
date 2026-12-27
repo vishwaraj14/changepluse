@@ -32,7 +32,9 @@ _HINTS = (
     (re.compile(r"\W*(improve|improves|update|updates|enhance)\b", re.I), Section.IMPROVEMENTS),
 )
 _INTERNAL_FILES = re.compile(
-    r"(^|/)(tests?|docs?|\.github)/|(^|/)test_[^/]*$|\.(md|rst)$|(^|/)\.gitignore$", re.I
+    r"(^|/)(tests?|docs?|\.github)/|(^|/)test_[^/]*$|\.(md|rst)$|(^|/)\.gitignore$"
+    r"|(^|/)(uv|poetry|yarn|Cargo|composer|Gemfile|Pipfile)\.lock$|(^|/)package-lock\.json$"
+    r"|(^|/)(tox\.ini|\.pre-commit-config\.yaml|\.gitlab-ci\.yml)$", re.I
 )
 
 

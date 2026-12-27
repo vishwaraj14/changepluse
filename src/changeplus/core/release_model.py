@@ -14,7 +14,12 @@ class Audience(StrEnum):
     NON_TECHNICAL = "non-technical"
     BUSINESS = "business"
     CUSTOMER = "customer"
-    DEVELOPER = "developer"
+    TECHNICAL = "technical"  # by feature, with areas, tests and status
+    DEVELOPER = "developer"  # every commit
+
+    @property
+    def reads_code(self) -> bool:
+        return self in (Audience.TECHNICAL, Audience.DEVELOPER)
 
 
 class Tone(StrEnum):
@@ -91,16 +96,73 @@ class Notice(_Stored):
     commits: tuple[str, ...] = ()
 
 
-class Evidence(_Stored):
-    """Written once, when the draft is made. ``changes`` are oldest first and complete."""
+class Selection(_Stored):
+    """The period a release was chosen by. The instants are kept, so that approving it reads the
+    same commits again, whatever the settings are by then."""
 
-    schema_version: Literal["1.0"] = "1.0"
+    since: str  # both days are included
+    until: str
+    timezone: str
+    date_field: Literal["author", "committer"]
+    start: str  # UTC, included
+    end: str  # UTC, not included
+
+
+class Connection(_Stored):
+    """Why two commits of one item belong together."""
+
+    first: Sha
+    second: Sha
+    code: str
+    text: str
+
+
+class Item(_Stored):
+    """Commits about the same thing. ``topic`` is the scope or word they share, if any.
+
+    Its section, title and text are worked out from its commits and the developer's answers.
+    """
+
+    id: str
+    commits: tuple[Sha, ...] = Field(min_length=1)
+    topic: str | None = None
+    connections: tuple[Connection, ...] = ()
+    support: tuple[Sha, ...] = ()  # only tests changed, or only documentation if no kind is given
+
+
+class ChangedSymbol(_Stored):
+    path: str
+    name: str
+    status: str
+
+
+class FoundTest(_Stored):
+    path: str
+    confidence: str
+    reason: str
+
+
+class CommitCode(_Stored):
+    """What reading the source code of one commit showed."""
+
+    sha: Sha
+    symbols: tuple[ChangedSymbol, ...] = ()
+    tests: tuple[FoundTest, ...] = ()
+
+
+class Evidence(_Stored):
+    """Written once, when the draft is made. ``changes`` are oldest first and complete.
+
+    Version 1.0, of drafts made before 0.2.0, has nothing after ``notices``.
+    """
+
+    schema_version: Literal["1.0", "1.1"] = "1.1"
     kind: Literal["release_evidence"] = "release_evidence"
     run_id: str
     created_at: str
     repository: str
-    base: str
-    base_sha: Sha
+    base: str | None  # neither for a release chosen by dates
+    base_sha: Sha | None
     head: str
     head_sha: Sha
     head_tags: tuple[str, ...]
@@ -109,6 +171,10 @@ class Evidence(_Stored):
     tone: Tone
     changes: tuple[Change, ...]
     notices: tuple[Notice, ...]
+    selection: Selection | None = None
+    items: tuple[Item, ...] | None = None
+    code: tuple[CommitCode, ...] = ()
+    source: Literal["index", "code", "history"] | None = None  # what the items were made from
 
     def change(self, sha: str) -> Change:
         return next(c for c in self.changes if c.sha == sha)
@@ -138,6 +204,15 @@ class Reply(_Stored):
     text: str = Field(default="", max_length=MAX_TEXT)
 
 
+class Availability(StrEnum):
+    """What the developer knows about the release as a whole. Git knows nothing about it."""
+
+    NOT_DEPLOYED = "not_deployed"
+    DEPLOYED = "deployed"
+    VERIFIED = "verified"
+    UNKNOWN = "unknown"
+
+
 class Answers(_Stored):
     """The developer's own answers. Only the terminal command writes these."""
 
@@ -149,6 +224,9 @@ class Answers(_Stored):
     title: str | None = None
     summary: str | None = None
     acknowledged: tuple[str, ...] = ()  # codes of notices the developer has read
+    left_out: tuple[Sha, ...] = ()  # only technical wording, and the notes may do without
+    availability: Availability | None = None
+    switched: Literal["on", "off", "unknown"] | None = None  # what is off by default
 
 
 class Consent(_Stored):

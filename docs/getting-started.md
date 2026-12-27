@@ -67,7 +67,8 @@ changeplus release --approve RUN_ID
 ```
 
 One commit is called only "Update login text", so ChangePlus asks you what kind of change it is. It
-also asks who is affected, whether anyone must act, and whether there are known issues. When you
+also asks who is affected, whether anyone must act, whether the release is deployed, and whether there are
+known issues. When you
 approve, it writes the release notes and a technical changelog, and prints where they are.
 
 ## 5. Clean up

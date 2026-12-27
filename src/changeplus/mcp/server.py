@@ -38,6 +38,7 @@ from changeplus.core.summary import SummaryRequest, summarize
 from changeplus.mcp.common import READ_ONLY, Author, Day, Repository, day, errors
 from changeplus.mcp.index_tools import add_index_tools
 from changeplus.models import ConfigError
+from changeplus.reports.release import item_evidence
 from changeplus.reports.snapshot import as_dict
 
 MAX_COMMITS = 200
@@ -301,6 +302,9 @@ def _release_evidence(release: Release, offset: int, limit: int) -> dict[str, An
             break
         page.append(change)
     questions = release.questions()
+    placed = release.placed
+    inside = {sha: item.id for item in release.items for sha in item.commits}
+    shown = {inside[c.sha] for c in page if c.sha in inside}
     after = offset + len(page)
     return {
         "run_id": evidence.run_id,
@@ -320,14 +324,18 @@ def _release_evidence(release: Release, offset: int, limit: int) -> dict[str, An
         "commits": [
             {
                 "sha": c.sha,
-                "section": release.section(c).value,
-                "needs_entry": release.section(c) in (*VISIBLE, Section.UNCLASSIFIED),
+                "section": placed[c.sha].value,
+                "needs_entry": placed[c.sha] in (*VISIBLE, Section.UNCLASSIFIED),
+                "item": inside.get(c.sha),
                 "message": c.message[:_MESSAGE_LIMIT],
                 "message_cut": len(c.message) > _MESSAGE_LIMIT,
                 "note": c.note,
             }
             for c in page
         ],
+        "items": [item_evidence(release, i) for i in release.items if i.id in shown],
+        "items_made_from": evidence.source,
+        "dates": evidence.selection.model_dump() if evidence.selection else None,
         "next_offset": after if after < len(evidence.changes) else None,
         "questions_for_the_developer": questions[:_LISTED],
         "question_count": len(questions),

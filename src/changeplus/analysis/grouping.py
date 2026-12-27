@@ -143,7 +143,7 @@ def _issues(commit: Facts) -> frozenset[str]:
 
 # -- reasons ----------------------------------------------------------------------
 
-_SHARED_FILES = re.compile(
+SHARED_FILES = re.compile(
     r"(change(s|log)|history|news|readme|version|package|pyproject|setup|requirements[\w-]*"
     r"|[\w.-]*lock)(\.\w+)*|_?_?version_?_?\.py|package-lock\.json|\.\w+(\.\w+)*", re.I
 )  # fmt: skip
@@ -238,7 +238,7 @@ def _from_code(commits: Sequence[Facts], usable: Sequence[int], to: _Reasons) ->
             continue
         for a, b in combinations(holders, 2):
             path = commits[b].files[file]  # type: ignore[index]
-            if _SHARED_FILES.fullmatch(posixpath.basename(path)) or (a, b) in same_symbol:
+            if SHARED_FILES.fullmatch(posixpath.basename(path)) or (a, b) in same_symbol:
                 continue
             old = commits[a].files[file]  # type: ignore[index]
             was = f" (then {old})" if old != path else ""

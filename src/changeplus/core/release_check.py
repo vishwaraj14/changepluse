@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
@@ -40,12 +40,13 @@ class Problem:
 
 def check_entries(
     evidence: Evidence, entries: Sequence[Entry], sections: Mapping[str, Section], *,
-    open_allowed: bool,
+    open_allowed: bool, left_out: Collection[str] = (),
 ) -> list[Problem]:  # fmt: skip
     """Every commit that needs a sentence is in exactly one entry of its own section.
 
-    ``sections`` holds the developer's decisions. ``open_allowed`` lets an entry about an
-    unclassified commit suggest any section.
+    ``sections`` holds the developer's decisions and what follows from the items.
+    ``open_allowed`` lets an entry about an unclassified commit suggest any section. ``left_out``
+    are commits that the developer agreed not to describe.
     """
     known = {c.sha: sections.get(c.sha, c.section) for c in evidence.changes}
     used = Counter(sha for entry in entries for sha in entry.commits)
@@ -74,7 +75,7 @@ def check_entries(
     problems += [
         Problem("commit_omitted", f"{sha[:10]} ({section}) is missing from the entries")
         for sha, section in known.items()
-        if section in needed and sha not in used
+        if section in needed and sha not in used and sha not in left_out
     ]
     return problems
 
@@ -119,6 +120,12 @@ _CLAIMS = {
     "praise": r"exciting|amazing|huge|major|significant\w*|dramatic\w*|powerful|great\w*|popular"
               r"|love\w*|enjoy\w*|satisf\w*|happ(y|ier)|requested|demand|benefit\w*",
 }  # fmt: skip
+_LIVE = re.compile(
+    r"\b(now (available|live|enabled|active)|(is|are|went|goes|go|been) (now )?(live|deployed"
+    r"|rolled out)|rolled out|deployed|in production|shipped|switched on|turned on)\b", re.I
+)  # fmt: skip
+"""A commit message cannot show this, even if it says so: it was written before the release."""
+
 _CLAIM_PATTERNS = {kind: re.compile(rf"\b({p})\b", re.I) for kind, p in _CLAIMS.items()}
 _ORDERED_NUMBERS = (
     "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
@@ -140,16 +147,17 @@ def _numbers(text: str) -> set[str]:
 
 def check_text(
     text: str, support: Iterable[str], *, audience: Audience, tone: Tone,
-    paths: Iterable[str] = (), numbers: Iterable[str] = (),
+    paths: Iterable[str] = (), numbers: Iterable[str] = (), live: bool = False,
 ) -> list[Problem]:  # fmt: skip
-    """Compare one sentence with the text it may rely on. ``numbers`` are allowed as well."""
+    """Compare one sentence with the text it may rely on. ``numbers`` are allowed as well.
+    ``live`` is whether the developer said that the release is deployed."""
     problems = []
     if not text.strip() or not text.isprintable():
         problems.append(Problem("bad_text", "the text must be one line of ordinary characters"))
     source = "\n".join(support)
-    if _LINK.search(text) and audience is not Audience.DEVELOPER:
+    if _LINK.search(text) and not audience.reads_code:
         problems.append(Problem("link", "it contains a link", strict=False))
-    if audience is not Audience.DEVELOPER:
+    if not audience.reads_code:
         names = {n for p in paths for n in (p, PurePosixPath(p).name) if "." in n or "/" in n}
         if _SHA.search(text):
             problems.append(Problem("technical_text", "remove the commit number"))
@@ -168,6 +176,10 @@ def check_text(
     if invented:
         problems.append(Problem("unsupported_number", "the commit messages do not contain "
                                 f"{', '.join(sorted(invented))}", strict=False))  # fmt: skip
+    said = None if live else _LIVE.search(text)
+    if said:
+        problems.append(Problem("unverified_status", f'"{said[0]}" is about where the release '
+                                "runs, which commits cannot show", strict=False))  # fmt: skip
     for kind, pattern in _CLAIM_PATTERNS.items():
         claim = pattern.search(text)
         if claim and not pattern.search(source):
@@ -177,7 +189,7 @@ def check_text(
 
 
 def check_wording(
-    evidence: Evidence, wording: Wording, sections: Mapping[str, Section]
+    evidence: Evidence, wording: Wording, sections: Mapping[str, Section], *, live: bool = False
 ) -> list[Problem]:
     """Everything an agent's wording must satisfy before it is stored, all of it strictly."""
     problems = check_entries(evidence, wording.entries, sections, open_allowed=True)
@@ -191,7 +203,7 @@ def check_wording(
     def check(where: str, text: str, support: Iterable[str], counts_allowed: bool) -> None:
         for problem in check_text(
             text, support, audience=evidence.audience, tone=evidence.tone, paths=paths,
-            numbers=numbers if counts_allowed else (),
+            numbers=numbers if counts_allowed else (), live=live,
         ):  # fmt: skip
             problems.append(Problem(problem.code, f"{where}: {problem.message}"))
 

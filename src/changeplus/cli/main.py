@@ -651,6 +651,16 @@ def release(
     head: Annotated[
         str | None, typer.Option("--head", help="The new version. Included. Default: HEAD.")
     ] = None,
+    since: Annotated[
+        str | None,
+        typer.Option("--since", metavar="YYYY-MM-DD", help="Instead of --base: the first day, in "
+                     "your report timezone."),
+    ] = None,
+    until: Annotated[
+        str | None,
+        typer.Option("--until", metavar="YYYY-MM-DD", help="With --since: the last day, included. "
+                     "Default: today."),
+    ] = None,
     audience: Annotated[
         Audience, typer.Option("--audience", help="Who will read the notes.")
     ] = Audience.NON_TECHNICAL,
@@ -683,14 +693,16 @@ def release(
         paths = _paths()
         settings = _settings(paths)
         root = find_repository(repo or Path())
-        if sum((base is not None, approve is not None, share is not None, show)) != 1:
+        ways = (base, since, approve, share)
+        if sum(way is not None for way in ways) + show != 1 or (until and not since):
             raise ConfigError(
-                "use one of --base, --approve, --share or --list",
+                "use one of --base, --since, --approve, --share or --list; --until needs --since",
                 hint="for example: changeplus release --base v1.0 --head HEAD",
             )
-        if base is not None:
+        if base is not None or since is not None:
+            days = [parse_report_date(d) if d else None for d in (since, until)]
             draft = start_release(
-                ReleaseRequest(root, base, head or "HEAD", audience, tone, label),
+                ReleaseRequest(root, base, head or "HEAD", audience, tone, label, *days),
                 paths=paths, settings=settings,
             )  # fmt: skip
             release_ui.show_draft(draft)

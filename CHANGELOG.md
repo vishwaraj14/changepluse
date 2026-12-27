@@ -32,6 +32,12 @@ ChangePulse is now called **ChangePlus**. The existing commands, options, MCP to
   of a file or function, related tests, commits and files, groups, and the state of the index. They have
   output schemas and pages. No tool makes or updates an index. The three earlier tools did not change. See
   [From an AI coding assistant](docs/index-search.md#from-an-ai-coding-assistant).
+- `release`: commits about the same thing become one item with one sentence, and with the reasons, files,
+  functions and tests in the JSON. It uses the index if that has all commits.
+- `release --since` and `--until`: choose the commits by date instead of `--base`.
+- `release --audience technical`: every item with its files, functions, tests and status.
+- `release`: at most nine questions for a draft, where 0.1.0 asked about every commit. What the notes say about
+  deployment and production comes only from your answer. Drafts from 0.1.0 still open.
 - Claude Code plugin: the skill `repository-history`, for questions about the index.
 - `backup`: copies the database, lists the copies, or puts one back. A copy is also made automatically before
   a new version changes the database.

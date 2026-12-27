@@ -231,6 +231,19 @@ class BranchReader:
                 " ORDER BY strong DESC, second, first, seq", (self._ref, *positions, *positions))
         ]  # fmt: skip
 
+    def from_code(self, positions: Collection[int]) -> list[tuple[int, int, Reason]]:
+        """The reasons between these commits that were found by reading code, also those that are
+        not enough alone."""
+        inside = set(positions)
+        return [
+            (r["first"], r["second"], _reason(r)) for part in _parts(sorted(inside))
+            for r in self._ask(
+                "SELECT * FROM index_reasons WHERE ref_id = ? AND (code LIKE 'uses%'"  # noqa: S608
+                f" OR code LIKE 'tests%') AND second IN ({_marks(part)})"
+                " ORDER BY second, first, seq", (self._ref, *part))
+            if r["first"] in inside
+        ]  # fmt: skip
+
     def groups(self, *, code: bool) -> tuple[list[StoredGroup], int]:
         """The groups, that with the newest commit first, and how many are left out.
 

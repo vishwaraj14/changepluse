@@ -375,7 +375,7 @@ Tests: `tests/unit/test_backup.py`, including an upgrade that is killed halfway 
 There is one workflow, `changeplus release`:
 
 ```
---base, --head ─► two SHAs ─► base..head ─► collect() ─► sort by message ─► draft + questions
+--base or --since, --head ─► commits ─► collect() ─► sort by message ─► items ─► draft + questions
                                                                                 │
       agent, only after --share: get_release_evidence, save_release_draft ─────►│ wording
                                                                                 ▼
@@ -387,16 +387,34 @@ writer:
 
 | File | Written by | When |
 |---|---|---|
-| `evidence.json`, `manifest.json` | `release --base` | Once. The checksum is verified at every read. |
+| `evidence.json`, `manifest.json` | `release --base` or `--since` | Once. The checksum is verified at every read. |
 | `consent.json` | `release --share` | After a yes in a terminal. Holds the run ID and the AI host, so it counts for nothing else. |
 | `wording.json` | MCP `save_release_draft` | Only with consent, and only if every check passes |
 | `answers.json` | `release --approve` | After every answer, so an interrupted session continues |
 | `release-notes.draft.md` | All of them | Always made from the files above; removed at approval |
 | `approved/` | `release --approve` | Written as `approved.tmp` and renamed, so it is complete or absent |
 
-**What holds, and the tests in `tests/integration/test_release.py` that check it**
+**Items** (`core/release_items.py`, `analysis/release_groups.py`) use the reasons of `analysis/grouping.py`
+and two more that only make sense inside one release: `same_scope`, and `same_topic` (both first lines name
+it and both changed one file that few others changed). A commit with a scope never joins another scope. Breaking
+changes stay alone. A declared fix leaves the group of a feature unless a reason besides the name connects them.
+The members and reasons are stored in `evidence.json`; the section, title and text of an item are worked out from
+its commits and the answers. The facts come from the index if one indexed branch has every commit with its
+code (`source: "index"`), else from git (`"code"`, up to 200 commits), else from messages and file names
+(`"history"`). If code access is withdrawn, stored symbols, tests and code reasons are not shown any more.
 
-- The evidence has exactly the commits of `git rev-list base..head`, each in one section.
+**Status** (`core/release_status.py`): `deployed` and `production_verified` have no other source than
+`answers.availability`. The word check refuses such claims even if a commit message has them.
+
+**Evidence versions:** 1.0 is a draft of 0.1.0. It has no items, so each commit becomes one when it is read. New
+drafts are 1.1.
+
+**What holds, and the tests in `tests/integration/test_release.py` and `test_release_items.py` that check it**
+
+- The evidence has exactly the commits of `git rev-list base..head`, or those of `head` dated in the period,
+  each in one section. The period is stored as two UTC instants and used again at approval.
+- Each commit is in at most one item and one sentence. A made-up release of 150 commits has no wrong pair.
+- There are never more than nine open questions.
 - `approved/` appears only when no question is open and the range, read from git again, is
   complete and unchanged. A shallow clone or a missing file list blocks approval.
 - No MCP tool can approve, answer or give consent. An agent changes two files, in one run.

@@ -10,11 +10,11 @@ from typing import Any
 
 import pytest
 
-from changepulse.config.settings import ReportSettings, Settings, StorageMode
-from changepulse.core.daily import DailyRequest, run_daily
-from changepulse.core.history import SearchResult, report_by_id, reports_of_day, search
-from changepulse.core.summary import Standup, SummaryRequest, standup, summarize
-from changepulse.models import (
+from changeplus.config.settings import ReportSettings, Settings, StorageMode
+from changeplus.core.daily import DailyRequest, run_daily
+from changeplus.core.history import SearchResult, report_by_id, reports_of_day, search
+from changeplus.core.summary import Standup, SummaryRequest, standup, summarize
+from changeplus.models import (
     ConfigError,
     HistoryUnavailableError,
     PersistError,
@@ -22,8 +22,8 @@ from changepulse.models import (
     SetupRequiredError,
     UnknownRefError,
 )
-from changepulse.reports.activity import search_markdown, standup_markdown
-from changepulse.reports.snapshot import Snapshot, render_markdown
+from changeplus.reports.activity import search_markdown, standup_markdown
+from changeplus.reports.snapshot import Snapshot, render_markdown
 from tests.integration.test_collect import commit
 from tests.security.conftest import Lab, allow
 

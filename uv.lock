@@ -212,7 +212,7 @@ wheels = [
 ]
 
 [[package]]
-name = "changepulse-dev"
+name = "changeplus-dev"
 version = "0.2.0.dev0"
 source = { editable = "." }
 dependencies = [
@@ -245,7 +245,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "changepulse-dev", extras = ["code-intelligence"], marker = "extra == 'dev'" },
+    { name = "changeplus-dev", extras = ["code-intelligence"], marker = "extra == 'dev'" },
     { name = "filelock", specifier = ">=3.13" },
     { name = "mcp", specifier = ">=2.4,<3" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.11" },

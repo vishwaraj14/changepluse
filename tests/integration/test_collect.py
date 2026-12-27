@@ -8,11 +8,11 @@ from pathlib import Path
 
 import pytest
 
-from changepulse.collectors import collect as collect_module
-from changepulse.collectors.collect import Collected, collect
-from changepulse.collectors.git import GitLimits
-from changepulse.collectors.ranges import CommitRange, all_commits, new_commits, read_target
-from changepulse.models import (
+from changeplus.collectors import collect as collect_module
+from changeplus.collectors.collect import Collected, collect
+from changeplus.collectors.git import GitLimits
+from changeplus.collectors.ranges import CommitRange, all_commits, new_commits, read_target
+from changeplus.models import (
     FileStatus,
     GitOutputLimitError,
     IncompleteReason,

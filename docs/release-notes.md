@@ -1,13 +1,13 @@
 # Release notes and changelogs
 
-`changepulse release` turns the commits between two versions into notes that your readers understand,
+`changeplus release` turns the commits between two versions into notes that your readers understand,
 and a technical changelog for developers. It asks you what Git cannot know, and creates the final
 files only after you approve them. No AI is needed, and nothing is sent or published.
 
 ## 1. Create a draft
 
 ```sh
-changepulse release --base v1.0 --head v1.1 --label 1.1 --audience customer --tone friendly
+changeplus release --base v1.0 --head v1.1 --label 1.1 --audience customer --tone friendly
 ```
 
 | Option | Meaning |
@@ -25,10 +25,10 @@ Commits](https://www.conventionalcommits.org/)). Other commits become questions,
 ## 2. Answer the questions and approve
 
 ```sh
-changepulse release --approve RUN_ID
+changeplus release --approve RUN_ID
 ```
 
-In a terminal, ChangePulse asks:
+In a terminal, ChangePlus asks:
 
 - what kind of change an unclear commit is
 - whether each sentence is right for your readers; press Enter, type your own, or type `internal` to
@@ -49,7 +49,7 @@ the whole text and type `yes`, `change` or `stop`.
 
 ## 3. Use the files
 
-After `yes`, ChangePulse creates three files and prints their folder:
+After `yes`, ChangePlus creates three files and prints their folder:
 
 | File | For |
 |---|---|
@@ -57,12 +57,12 @@ After `yes`, ChangePulse creates three files and prints their folder:
 | `technical-changelog.md` | Developers. Every commit of the range, once. |
 | `release-notes.json` | Tools. Every sentence with the commits it comes from and who wrote it. |
 
-`changepulse release --list` shows all drafts and approved releases.
+`changeplus release --list` shows all drafts and approved releases.
 
 ## Optional: let Claude Code improve the wording
 
 ```sh
-changepulse release --share RUN_ID
+changeplus release --share RUN_ID
 ```
 
 This asks for your permission to give Claude Code the **full commit messages of this one release**.
@@ -81,5 +81,5 @@ Other AI assistants do not have this.
   missing objects, then make a new draft.
 - **The range changed:** the tag or branch now means other commits. Make a new draft.
 
-ChangePulse checks words, not truth. It cannot tell whether a sentence is correct; that is what your
+ChangePlus checks words, not truth. It cannot tell whether a sentence is correct; that is what your
 approval is for.

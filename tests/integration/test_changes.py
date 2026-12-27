@@ -8,20 +8,20 @@ from pathlib import Path
 
 import pytest
 
-from changepulse.analysis.symbols import SymbolStatus
-from changepulse.cli import main as cli
-from changepulse.collectors import patches
-from changepulse.collectors.git import GitRepository
-from changepulse.core import changes as core
-from changepulse.core.changes import (
+from changeplus.analysis.symbols import SymbolStatus
+from changeplus.cli import main as cli
+from changeplus.collectors import patches
+from changeplus.collectors.git import GitRepository
+from changeplus.core import changes as core
+from changeplus.core.changes import (
     ChangeAnalysis,
     ChangesRequest,
     FileAnalysis,
     Level,
     analyze,
 )
-from changepulse.models import CodeAccessRequiredError, ConfigError, SetupRequiredError
-from changepulse.reports.changes import changes_dict, changes_markdown
+from changeplus.models import CodeAccessRequiredError, ConfigError, SetupRequiredError
+from changeplus.reports.changes import changes_dict, changes_markdown
 from tests import synthetic
 from tests.integration.test_cli import Shell, shell  # noqa: F401 - a fixture
 from tests.integration.test_collect import commit
@@ -102,7 +102,7 @@ def test_without_the_parsers_changed_lines_remain(
     assert (file.level, len(file.hunks), file.symbols) == (Level.DIFF, 1, ())
     assert result.limitations() == {"parser_not_installed": 1}
     assert "changed near line 11" in changes_markdown(result)
-    assert "changepulse-dev[code-intelligence]" in changes_markdown(result)
+    assert "changeplus-dev[code-intelligence]" in changes_markdown(result)
 
 
 def test_private_and_other_files_are_never_requested(
@@ -250,7 +250,7 @@ def test_choices(lab: Lab) -> None:
 def test_command(lab: Lab, shell: Shell, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
     repo = synthetic.build(lab)
     monkeypatch.chdir(repo)
-    assert "changepulse init" in shell("changes", exit_code=1).stderr
+    assert "changeplus init" in shell("changes", exit_code=1).stderr
     shell("init", "--yes")
     assert "init --code" in shell("changes").stdout
     assert shell("init", "--list").output == f"{repo}\n"

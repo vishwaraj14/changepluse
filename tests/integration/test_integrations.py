@@ -16,33 +16,33 @@ import pytest
 from mcp import Client, StdioServerParameters
 from mcp.types import CallToolResult
 
-from changepulse.config.paths import Paths
-from changepulse.core.daily import DailyRequest, run_daily
+from changeplus.config.paths import Paths
+from changeplus.core.daily import DailyRequest, run_daily
 from tests.security.conftest import Lab, allow
 
 ROOT = Path(__file__).parents[2]
 CODEX = tomllib.loads((ROOT / "examples/codex/.codex/config.toml").read_text())
 CURSOR = json.loads((ROOT / "examples/cursor/.cursor/mcp.json").read_text())
-RULE = (ROOT / "examples/cursor/.cursor/rules/changepulse.mdc").read_text()
-SKILL = (ROOT / ".agents/skills/changepulse-daily-summary/SKILL.md").read_text()
+RULE = (ROOT / "examples/cursor/.cursor/rules/changeplus.mdc").read_text()
+SKILL = (ROOT / ".agents/skills/changeplus-daily-summary/SKILL.md").read_text()
 CLAUDE_SKILL = (ROOT / "plugins/claude-code/skills/daily-summary/SKILL.md").read_text()
 READ_ONLY = {"get_activity_summary", "list_recent_activity", "get_daily_report"}
 PLACEHOLDER = "/absolute/path/to/your/project"
 
-codex = CODEX["mcp_servers"]["changepulse"]
-cursor = CURSOR["mcpServers"]["changepulse"]
+codex = CODEX["mcp_servers"]["changeplus"]
+cursor = CURSOR["mcpServers"]["changeplus"]
 
 
 Call = tuple[str, dict[str, Any]]
 
 
 class Host:
-    """Starts ``changepulse mcp`` with an example's arguments and its own home folder."""
+    """Starts ``changeplus mcp`` with an example's arguments and its own home folder."""
 
     def __init__(self, lab: Lab) -> None:
         self.lab, self.home = lab, lab.tmp / "host-home"
         self.paths = Paths(
-            self.home / ".config/changepulse", self.home / ".local/share/changepulse"
+            self.home / ".config/changeplus", self.home / ".local/share/changeplus"
         )
         self.env = {"HOME": str(self.home), "PATH": str(lab.git_path.parent), "TZ": "UTC"}
 
@@ -50,7 +50,7 @@ class Host:
         self, args: Sequence[str], cwd: Path, *calls: Call
     ) -> tuple[set[str], list[CallToolResult]]:
         server = StdioServerParameters(
-            command=sys.executable, args=["-m", "changepulse", *args], cwd=cwd,
+            command=sys.executable, args=["-m", "changeplus", *args], cwd=cwd,
             env=self.env,
         )  # fmt: skip
 
@@ -65,7 +65,7 @@ class Host:
     def refusal(self, args: Sequence[str], cwd: Path) -> str:
         """The error of a server that does not start."""
         done = subprocess.run(
-            [sys.executable, "-m", "changepulse", *args], cwd=cwd, env=self.env, text=True,
+            [sys.executable, "-m", "changeplus", *args], cwd=cwd, env=self.env, text=True,
             stdin=subprocess.DEVNULL, capture_output=True, timeout=30, check=False,
         )  # fmt: skip
         assert done.returncode != 0
@@ -180,6 +180,6 @@ def test_example_files() -> None:
 
 
 def test_shared_skill_is_the_claude_code_skill() -> None:
-    assert SKILL.startswith("---\nname: changepulse-daily-summary\ndescription: ")
+    assert SKILL.startswith("---\nname: changeplus-daily-summary\ndescription: ")
     assert SKILL.split("---\n", 2)[2] == CLAUDE_SKILL.split("---\n", 2)[2]
     assert "claude" not in SKILL.casefold()

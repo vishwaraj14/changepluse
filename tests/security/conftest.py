@@ -1,6 +1,6 @@
 """Fixtures for tests that run the safe Git runner against real git binaries.
 
-``CHANGEPULSE_TEST_GIT`` lists the binaries, as for the tests in ``tests/compat``. Without it, these
+``CHANGEPLUS_TEST_GIT`` lists the binaries, as for the tests in ``tests/compat``. Without it, these
 tests still run, using the git found on this machine.
 """
 
@@ -17,8 +17,8 @@ from pathlib import Path
 
 import pytest
 
-from changepulse.collectors.git import GitLimits, GitRepository, open_repository
-from changepulse.config.paths import Paths
+from changeplus.collectors.git import GitLimits, GitRepository, open_repository
+from changeplus.config.paths import Paths
 from tests.compat.harness import GitBin, discover_git_bins
 
 _IDENTITY = {
@@ -44,7 +44,7 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
 
 
 def allow(paths: Paths, root: Path, *, code: bool = False) -> None:
-    """Grant repository access the way `changepulse init` will, or `init --code`."""
+    """Grant repository access the way `changeplus init` will, or `init --code`."""
     paths.config_dir.mkdir(parents=True, exist_ok=True)
     paths.permissions_file.write_text(
         f"version = 1\n[repositories.'{os.path.realpath(root)}']\nhistory = true\n"
@@ -55,7 +55,7 @@ def allow(paths: Paths, root: Path, *, code: bool = False) -> None:
 
 @dataclass
 class Lab:
-    """One temporary world: a git binary, repositories, and ChangePulse's own folders."""
+    """One temporary world: a git binary, repositories, and ChangePlus's own folders."""
 
     git_path: Path
     tmp: Path

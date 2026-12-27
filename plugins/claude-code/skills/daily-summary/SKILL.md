@@ -1,12 +1,12 @@
 ---
 name: daily-summary
 description: Summarize the user's git work from recorded commits. Use for "what did I work on today", "summarize my last five commits", "prepare my standup", "what did I do this week", or "what changed between these two commits".
-allowed-tools: mcp__plugin_changepulse_changepulse__get_activity_summary mcp__plugin_changepulse_changepulse__list_recent_activity mcp__plugin_changepulse_changepulse__get_daily_report
+allowed-tools: mcp__plugin_changeplus_changeplus__get_activity_summary mcp__plugin_changeplus_changeplus__list_recent_activity mcp__plugin_changeplus_changeplus__get_daily_report
 ---
 
 # Daily developer summary
 
-Answer from the ChangePulse tools. They read git's records on this computer and return evidence;
+Answer from the ChangePlus tools. They read git's records on this computer and return evidence;
 you write the explanation.
 
 ## Choose the tool
@@ -42,10 +42,10 @@ commits out of the list, but mention how many there were.
 ## If a tool returns an error
 
 - `setup_required`: the user has not allowed this repository. Tell them to run
-  `changepulse init` in a terminal, in the project folder. Do not run it for them: it is their
+  `changeplus init` in a terminal, in the project folder. Do not run it for them: it is their
   decision about their data.
 - `report_not_found`: no report is saved yet. Offer `get_activity_summary`, and mention that
-  `changepulse daily` saves one.
-- The ChangePulse tools are not there: say that ChangePulse is not connected. Do not use git instead.
+  `changeplus daily` saves one.
+- The ChangePlus tools are not there: say that ChangePlus is not connected. Do not use git instead.
 - Anything else: show the message. Do not read the repository another way and present it as
-  ChangePulse's answer.
+  ChangePlus's answer.

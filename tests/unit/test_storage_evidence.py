@@ -5,13 +5,13 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-from changepulse.storage.db import SQLiteStore, load_migrations, migrate
+from changeplus.storage.db import SQLiteStore, load_migrations, migrate
 
 
 def test_upgrade_from_version_one(tmp_path: Path) -> None:
     folder = tmp_path / "data"
     folder.mkdir(mode=0o700)
-    path = folder / "changepulse.db"
+    path = folder / "changeplus.db"
     conn = sqlite3.connect(path, isolation_level=None)
     migrate(conn, load_migrations()[:1])
     conn.execute("INSERT INTO repositories VALUES (1, '/work/a', 'a', 'sha1', 'x')")

@@ -14,11 +14,11 @@ from pathlib import Path
 
 import pytest
 
-from changepulse.analysis.languages import CODE_PATHS
-from changepulse.collectors.git import LOG_FORMAT, REF_FORMAT, GitRepository
-from changepulse.collectors.patches import PATCH
-from changepulse.collectors.trees import source_files
-from changepulse.models import GitError, MissingObjectError
+from changeplus.analysis.languages import CODE_PATHS
+from changeplus.collectors.git import LOG_FORMAT, REF_FORMAT, GitRepository
+from changeplus.collectors.patches import PATCH
+from changeplus.collectors.trees import source_files
+from changeplus.models import GitError, MissingObjectError
 from tests.compat.harness import Listener, write_canary
 from tests.security.conftest import Lab, Snapshot, allow
 

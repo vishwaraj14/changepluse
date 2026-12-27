@@ -1,8 +1,8 @@
 """Shared helpers for the git behaviour tests.
 
-These tests call git directly and import nothing from ChangePulse, so they check git
+These tests call git directly and import nothing from ChangePlus, so they check git
 itself. The hardening below is written out again on purpose: if git does not behave as
-ChangePulse assumes, these tests show it separately from ChangePulse's own code.
+ChangePlus assumes, these tests show it separately from ChangePlus's own code.
 """
 
 from __future__ import annotations
@@ -47,13 +47,13 @@ class GitBin:
         v = ".".join(map(str, self.version))
         if "/git-staging/" in self.path:
             return f"{v}-ubuntu-libcurl"
-        if "/changepulse-dev/git/" in self.path:
+        if re.search(r"/change(plus|pulse)-dev/git/", self.path):  # the old folder still works
             return f"{v}-original"
         return f"{v}-system"
 
 
 def discover_git_bins() -> list[GitBin]:
-    raw = os.environ.get("CHANGEPULSE_TEST_GIT", "")
+    raw = os.environ.get("CHANGEPLUS_TEST_GIT", "")
     bins = []
     for path in [p for p in raw.split(os.pathsep) if p]:
         out = subprocess.run([path, "--version"], capture_output=True, text=True, check=True, env=base_env(Path("/nonexistent")))
@@ -80,7 +80,7 @@ def base_env(home: Path, extra_path: Sequence[Path] = ()) -> dict[str, str]:
 
 
 def hardened_env(home: Path, extra_path: Sequence[Path] = (), *, layer3: bool = True) -> dict[str, str]:
-    """The variables ChangePulse sets."""
+    """The variables ChangePlus sets."""
     env = base_env(home, extra_path)
     env.update(
         {
@@ -295,7 +295,7 @@ def build_fixture(git: GitBin, dest: Path, home: Path) -> Fixture:
 
 
 # ---------------------------------------------------------------------------
-# Parsers used to check git's output layout (test-local, not ChangePulse code)
+# Parsers used to check git's output layout (test-local, not ChangePlus code)
 # ---------------------------------------------------------------------------
 
 
@@ -400,7 +400,7 @@ def write_canary(path: Path, marker: Path) -> Path:
 
 
 def record(evidence_path: str | None, **item: Any) -> None:
-    """Append one evidence record (JSON line) when CHANGEPULSE_GIT_EVIDENCE is set."""
+    """Append one evidence record (JSON line) when CHANGEPLUS_GIT_EVIDENCE is set."""
     if not evidence_path:
         return
     with open(evidence_path, "a", encoding="utf-8") as handle:  # noqa: PTH123

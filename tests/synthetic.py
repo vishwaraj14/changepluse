@@ -1,6 +1,6 @@
 """A small made-up shop with three contributors, related work, and every kind of file change.
 
-``EXPECTED`` was written by hand from the sources below, not copied from ChangePulse's output.
+``EXPECTED`` was written by hand from the sources below, not copied from ChangePlus's output.
 """
 
 from __future__ import annotations

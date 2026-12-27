@@ -15,9 +15,9 @@ from typing import Any
 import pytest
 from typer.testing import CliRunner, Result
 
-from changepulse.cli import main as cli
-from changepulse.config.paths import Paths
-from changepulse.config.settings import load_settings
+from changeplus.cli import main as cli
+from changeplus.config.paths import Paths
+from changeplus.config.settings import load_settings
 from tests.integration.test_collect import commit
 from tests.security.conftest import Lab
 
@@ -52,10 +52,10 @@ def today(lab: Lab, repo: Path, message: str) -> str:
 def test_help_and_version(shell: Shell) -> None:
     text = shell("--help").output
     for command in ("init", "daily", "summary", "report", "standup", "search", "release", "mcp",
-                    "changes", "activity"):  # fmt: skip
+                    "changes", "activity", "migrate"):  # fmt: skip
         assert command in text
         assert "Usage" in shell(command, "--help").output
-    assert shell("--version").output.startswith("changepulse ")
+    assert shell("--version").output.startswith("changeplus ")
     shell("nonsense", exit_code=2)
 
 
@@ -65,8 +65,8 @@ def test_first_use(lab: Lab, shell: Shell, monkeypatch: pytest.MonkeyPatch) -> N
     inside.mkdir(parents=True)
     monkeypatch.chdir(inside)
     for command in ("daily", "summary", "standup", "report"):
-        assert "changepulse init" in shell(command, exit_code=1).stderr
-    assert not (lab.tmp / "xdg-data/changepulse/changepulse.db").exists()
+        assert "changeplus init" in shell(command, exit_code=1).stderr
+    assert not (lab.tmp / "xdg-data/changeplus/changeplus.db").exists()
 
     out = shell("init", "--yes", "--author", 'Ada "A"').output
     assert f"Allowed: {repo}" in out
@@ -152,7 +152,7 @@ def test_several_repositories(lab: Lab, shell: Shell) -> None:
     assert [r["repository"] for r in both["results"]] == ["one", "two"]
 
     mixed = shell("summary", "--repo", secret, "--repo", two, "--last", 1, exit_code=1)
-    assert "secret: ChangePulse may not read" in mixed.stderr
+    assert "secret: ChangePlus may not read" in mixed.stderr
     assert "# Change summary: two" in mixed.stdout
     data = shell.json("daily", "--repo", secret, "--repo", two, exit_code=1)
     assert [r["repository"] for r in data["results"]] == ["two"]
@@ -188,7 +188,7 @@ def test_interrupted_run_is_repeated(
         raise KeyboardInterrupt
 
     with monkeypatch.context() as patch:
-        patch.setattr("changepulse.core.daily.write_report", crash)
+        patch.setattr("changeplus.core.daily.write_report", crash)
         shell("daily", "--repo", repo, exit_code=130)
     again = shell.json("daily", "--repo", repo)
     assert len(again["results"][0]["commits"]) == 3

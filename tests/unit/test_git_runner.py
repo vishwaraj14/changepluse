@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from changepulse.analysis.languages import CODE_PATHS
-from changepulse.collectors.git import (
+from changeplus.analysis.languages import CODE_PATHS
+from changeplus.collectors.git import (
     LOG_FORMAT,
     REF_FORMAT,
     GitLimits,
@@ -18,9 +18,9 @@ from changepulse.collectors.git import (
     _environment,
     open_repository,
 )
-from changepulse.collectors.patches import PATCH
-from changepulse.config.paths import Paths
-from changepulse.models import (
+from changeplus.collectors.patches import PATCH
+from changeplus.config.paths import Paths
+from changeplus.models import (
     GitCommandRefusedError,
     GitError,
     GitOutputLimitError,
@@ -156,7 +156,7 @@ def test_history_needs_access_and_checks_do_not(bench: Bench) -> None:
         with pytest.raises(SetupRequiredError) as caught:
             call()
         assert caught.value.code == "setup_required"
-        assert "changepulse init" in str(caught.value)
+        assert "changeplus init" in str(caught.value)
     assert bench.log.read_text() == ""
 
 

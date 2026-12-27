@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from changepulse.collectors.files import parse_changes
-from changepulse.collectors.log import parse_log
-from changepulse.models import FileStatus, GitParseError
+from changeplus.collectors.files import parse_changes
+from changeplus.collectors.log import parse_log
+from changeplus.models import FileStatus, GitParseError
 
 A, B, C = "a" * 40, "b" * 40, "c" * 40
 WHEN = "2026-12-01T10:00:00Z"

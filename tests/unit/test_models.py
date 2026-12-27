@@ -4,9 +4,9 @@ from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 
-from changepulse.models import (
+from changeplus.models import (
     ActivityDateField,
-    ChangePulseError,
+    ChangePlusError,
     Checkpoint,
     Collection,
     Commit,
@@ -202,4 +202,4 @@ class TestErrors:
         err = ConfigError("bad key", hint="remove it")
         assert err.to_dict() == {"code": "config_invalid", "message": "bad key", "hint": "remove it"}
         assert "hint: remove it" in str(err)
-        assert isinstance(err, ChangePulseError)
+        assert isinstance(err, ChangePlusError)

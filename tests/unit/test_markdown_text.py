@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from changepulse.reports.snapshot import escape
+from changeplus.reports.snapshot import escape
 from tests.markup import GITHUB, inline
 
 

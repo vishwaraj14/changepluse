@@ -9,15 +9,15 @@ from pathlib import Path
 
 import pytest
 
-from changepulse.analysis.related_tests import Confidence, RelatedTest
-from changepulse.core import changes, related
-from changepulse.core.activity import Activity, group_activity
-from changepulse.core.changes import ChangesRequest
-from changepulse.core.related import analyze_with_tests
-from changepulse.core.summary import SummaryRequest
-from changepulse.models import ConfigError, RangeTooLargeError, SetupRequiredError
-from changepulse.reports.changes import changes_dict, changes_markdown
-from changepulse.reports.groups import groups_dict, groups_markdown
+from changeplus.analysis.related_tests import Confidence, RelatedTest
+from changeplus.core import changes, related
+from changeplus.core.activity import Activity, group_activity
+from changeplus.core.changes import ChangesRequest
+from changeplus.core.related import analyze_with_tests
+from changeplus.core.summary import SummaryRequest
+from changeplus.models import ConfigError, RangeTooLargeError, SetupRequiredError
+from changeplus.reports.changes import changes_dict, changes_markdown
+from changeplus.reports.groups import groups_dict, groups_markdown
 from tests import synthetic
 from tests.integration.test_cli import Shell, shell  # noqa: F401 - a fixture
 from tests.security.conftest import Lab, allow
@@ -235,7 +235,7 @@ def test_without_the_parsers_messages_and_files_remain(
 ) -> None:
     monkeypatch.setattr(changes, "parser_installed", lambda: False)
     text = groups_markdown(look(lab, story))
-    assert "changepulse-dev[code-intelligence]" in text
+    assert "changeplus-dev[code-intelligence]" in text
     assert "Tests were not looked for" in text
 
 
@@ -246,7 +246,7 @@ def test_limits_and_choices(lab: Lab, story: Path, monkeypatch: pytest.MonkeyPat
     assert look(lab, story, from_ref="HEAD~2").alone() == [0, 1]
     assert "No commits match." in groups_markdown(look(lab, story, since=date(2027, 1, 1),
                                                        until=date(2027, 1, 2)))  # fmt: skip
-    monkeypatch.setattr("changepulse.core.activity.MAX_COMMITS", 3)
+    monkeypatch.setattr("changeplus.core.activity.MAX_COMMITS", 3)
     with pytest.raises(RangeTooLargeError, match="at most 3"):
         look(lab, story)
     with pytest.raises(ConfigError):
@@ -257,7 +257,7 @@ def test_commands(
     lab: Lab, story: Path, shell: Shell, monkeypatch: pytest.MonkeyPatch  # noqa: F811
 ) -> None:
     monkeypatch.chdir(story)
-    assert "changepulse init" in shell("activity", exit_code=1).stderr
+    assert "changeplus init" in shell("activity", exit_code=1).stderr
     shell("init", "--yes", "--code")
     assert "4 in 1 group, 4 on their own" in shell("activity").stdout
     data = shell.json("activity", "--from", "HEAD~3")["results"][0]

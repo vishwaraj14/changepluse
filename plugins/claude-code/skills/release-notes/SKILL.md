@@ -1,7 +1,7 @@
 ---
 name: release-notes
-description: Improve the wording of a ChangePulse release draft so managers, clients or customers can understand it. Use for "write release notes", "improve the wording of release ...", or "explain this release to the business".
-allowed-tools: mcp__plugin_changepulse_changepulse__get_release_evidence mcp__plugin_changepulse_changepulse__save_release_draft
+description: Improve the wording of a ChangePlus release draft so managers, clients or customers can understand it. Use for "write release notes", "improve the wording of release ...", or "explain this release to the business".
+allowed-tools: mcp__plugin_changeplus_changeplus__get_release_evidence mcp__plugin_changeplus_changeplus__save_release_draft
 ---
 
 # Release notes wording
@@ -12,15 +12,15 @@ You suggest wording. The developer answers the open questions and approves, in a
 
 1. **You need a release run ID.** If there is none, ask the developer to run this and give you
    the ID it prints:
-   `changepulse release --base <previous version> --head <new version> --audience <audience> --tone <tone>`
+   `changeplus release --base <previous version> --head <new version> --audience <audience> --tone <tone>`
 2. Call `get_release_evidence` with `run_id`, and with `offset` until `next_offset` is null.
-   On `consent_required`, tell the developer to run `changepulse release --share <ID>` in a
+   On `consent_required`, tell the developer to run `changeplus release --share <ID>` in a
    terminal. It explains that full commit messages go to Anthropic. **Never run it for them.**
 3. Write the wording for the `audience` and `tone` in the evidence.
 4. Call `save_release_draft` with `run_id` and `wording`. If it is refused, correct the text it names. Do not look for another
    word for a claim the evidence does not support: remove the claim.
 5. Show the saved wording and the questions that remain. Tell the developer to run
-   `changepulse release --approve <ID>` in a terminal. **Never run it or answer for them.**
+   `changeplus release --approve <ID>` in a terminal. **Never run it or answer for them.**
 
 ## Writing
 

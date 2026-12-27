@@ -1,16 +1,16 @@
-# ChangePulse architecture notes
+# ChangePlus architecture notes
 
-How ChangePulse works inside, what it guarantees, and which tests check each guarantee. It is
-for contributors and for anyone reviewing the tool's safety. To use ChangePulse, start with
+How ChangePlus works inside, what it guarantees, and which tests check each guarantee. It is
+for contributors and for anyone reviewing the tool's safety. To use ChangePlus, start with
 [Getting started](getting-started.md); what it cannot do is in [Limitations](limitations.md).
 
 This file covers:
 
-- the safe Git runner (`src/changepulse/collectors/git.py`) and repository validation
-  (`src/changepulse/security/paths.py`)
-- the optional SQLite history (`src/changepulse/storage/db.py`)
-- the safety of ChangePulse's own files (`src/changepulse/storage/files/`)
-- collecting commits, and daily runs (`src/changepulse/collectors/`, `core/daily.py`)
+- the safe Git runner (`src/changeplus/collectors/git.py`) and repository validation
+  (`src/changeplus/security/paths.py`)
+- the optional SQLite history (`src/changeplus/storage/db.py`)
+- the safety of ChangePlus's own files (`src/changeplus/storage/files/`)
+- collecting commits, and daily runs (`src/changeplus/collectors/`, `core/daily.py`)
 - the command line, summaries and the MCP server (`cli/`, `core/summary.py`, `core/history.py`,
   `mcp/`)
 - [changed functions and classes](#changed-functions-and-classes) (`analysis/`,
@@ -20,7 +20,7 @@ This file covers:
 
 ## Git: the safe runner
 
-`collectors/git.py` is the only place ChangePulse starts git. `open_repository()`
+`collectors/git.py` is the only place ChangePlus starts git. `open_repository()`
 validates a repository and returns a `GitRepository`; its `run()` and `resolve_ref()`
 methods are the only ways to read from it. This section
 records how the rules are implemented, which tests check them, and what they do not cover.
@@ -28,8 +28,8 @@ records how the rules are implemented, which tests check them, and what they do 
 Order of checks for one call:
 
 1. The subcommand and every option are on the fixed list; input is full SHAs only.
-2. Commands that read history need repository access (`changepulse init`). Without it git is not started.
-3. ChangePulse's `git-home` folder is still empty.
+2. Commands that read history need repository access (`changeplus init`). Without it git is not started.
+3. ChangePlus's `git-home` folder is still empty.
 4. The repository is still the one that was validated.
 5. git runs, with a timeout and an output limit.
 6. The repository is checked again. If it changed, the output is discarded.
@@ -58,7 +58,7 @@ program). Attacks are first shown to work with ordinary git where that is possib
 
 An `include.path` in a repository's own config makes git read any file the user can read.
 With ordinary git, an included file that sets `core.bare` to a non-boolean value is quoted
-in the error message, and an include that names a FIFO hangs every command. ChangePulse
+in the error message, and an include that names a FIFO hangs every command. ChangePlus
 reads the config with `git config --file <file> --no-includes`, from outside the
 repository, and refuses the repository if an include is present in `config` or
 `config.worktree`. This also refuses harmless uses, such as a team including a shared
@@ -72,7 +72,7 @@ repository, and refuses the repository if an include is present in `config` or
   another. git itself runs with the user's full rights.
 - **Races by the same user.** A program running as the same user can swap a file in and
   back within one git call, or add a symlink deep in the object store after validation.
-  It could already read everything ChangePulse can.
+  It could already read everything ChangePlus can.
 - **Ownership by another user** is tested by simulating it, because creating files owned
   by someone else needs administrator rights. git's own check is tested with git's
   built-in test switch.
@@ -99,7 +99,7 @@ one transaction. A crash before that last step repeats the same commits next tim
 | `reports/snapshot.py` | The Markdown and JSON report |
 | `reports/persist.py` | The lock, crash-safe files, and recovery |
 
-**File contents.** git compares contents to count lines and detect renames. For reports, ChangePulse
+**File contents.** git compares contents to count lines and detect renames. For reports, ChangePlus
 receives only names, status and counts, and stores nothing else
 (`test_source_content_is_never_stored`).
 
@@ -160,11 +160,32 @@ everything, and `commits_omitted` and `files_omitted` say what was left out.
   order. This is slower on very large histories.
 - `--author` matches whole words of a name, or a full email. Two people with the same name are
   not told apart.
-- The MCP package brings web server and cryptography libraries that ChangePulse does not use.
+- The MCP package brings web server and cryptography libraries that ChangePlus does not use.
+
+## The old name
+
+ChangePlus was called ChangePulse up to 0.1.0. `core/migrate.py` copies its folders the first time a
+command needs them:
+
+```
+old folders, read-only ─► temporary folder next to the new one ─► checks ─► one rename ─► new folder
+```
+
+- SQLite's backup API copies the database, so changes that are still in the `-wal` file are included and
+  unfinished ones are not. One copy stays unchanged in `backups/`; in the other, the folder of each
+  report is updated, because the database holds full paths.
+- Both copies must pass `PRAGMA integrity_check` and have the same number of rows in every table.
+- Settings are copied before data, so a finished data folder means that everything is done. Permissions
+  that were withdrawn later therefore cannot come back.
+- A permissions file that other users could write is refused, not copied.
+- `migrated-from-changepulse.json` in the data folder records the time, the rows and the backup.
+
+The old command is a package of its own, `compat/changepulse-dev`. It is not part of `changeplus-dev`,
+because uv refuses to install a tool whose command another tool already has.
 
 ## Changed functions and classes
 
-`changepulse changes` and `changepulse activity` are the only commands that read source code. They
+`changeplus changes` and `changeplus activity` are the only commands that read source code. They
 store nothing.
 
 ```
@@ -232,7 +253,7 @@ between them are connected. The limits are constants in `grouping.py`, chosen by
 
 ## Release notes
 
-There is one workflow, `changepulse release`:
+There is one workflow, `changeplus release`:
 
 ```
 --base, --head ─► two SHAs ─► base..head ─► collect() ─► sort by message ─► draft + questions
@@ -260,7 +281,7 @@ writer:
 - `approved/` appears only when no question is open and the range, read from git again, is
   complete and unchanged. A shallow clone or a missing file list blocks approval.
 - No MCP tool can approve, answer or give consent. An agent changes two files, in one run.
-- `changepulse mcp` offers only the three read-only tools. The two release tools need
+- `changeplus mcp` offers only the three read-only tools. The two release tools need
   `--release-host`, which accepts only the tested hosts in `ReleaseHost`: today, Claude Code. The
   consent text names the host and its provider from that table. To add a host, test its whole
   release workflow first, then add it there.
@@ -293,13 +314,13 @@ What the code guarantees today, with the tests that check it in
   not a database, a damaged file found at open or at a later read, a data folder that
   cannot be created, and any failed statement or `COMMIT`. The original `sqlite3` or
   `OSError` exception is always kept as `__cause__`. Errors about opening or reading
-  carry a hint: move the file aside, or use `--no-history`. ChangePulse never deletes
+  carry a hint: move the file aside, or use `--no-history`. ChangePlus never deletes
   or rewrites a damaged database by itself.
 - **A failed `COMMIT` is rolled back.** The connection stays usable and no lock is
   held. Example: a constraint that is only checked at `COMMIT`. The checkpoint
   therefore never moves unless the whole final transaction commits.
 - **SQLite may already have rolled back.** For example, after SQLITE_FULL it rolls
-  back the whole transaction by itself. ChangePulse issues `ROLLBACK` only while
+  back the whole transaction by itself. ChangePlus issues `ROLLBACK` only while
   `in_transaction` is true, so the disk-full error is the one reported.
 - **A `ROLLBACK` that itself fails never replaces the original error.** The rollback
   failure is attached to the original as a note. The connection is then closed,
@@ -321,10 +342,10 @@ would need a size-limited filesystem.
 
 ## Storage: file safety
 
-ChangePulse keeps commit metadata in its data folder: the history database
-`changepulse.db` with its side files (`-wal`, `-shm`, `-journal`), and in no-history
+ChangePlus keeps commit metadata in its data folder: the history database
+`changeplus.db` with its side files (`-wal`, `-shm`, `-journal`), and in no-history
 mode the audit log `audit.jsonl`. All file handling goes through one interface,
-`changepulse.storage.files`:
+`changeplus.storage.files`:
 
 - `ensure_private_dir`
 - `append_private`
@@ -334,7 +355,7 @@ mode the audit log `audit.jsonl`. All file handling goes through one interface,
 
 The implementation is chosen once per platform: `_posix.py` on Linux and macOS,
 `_windows.py` on Windows. Shared checks live in `_common.py`. Every refusal is a
-`StorageError` with a hint. ChangePulse never deletes, truncates or replaces a file
+`StorageError` with a hint. ChangePlus never deletes, truncates or replaces a file
 to work around a problem.
 
 ### Verified guarantees by platform
@@ -343,7 +364,7 @@ to work around a problem.
 |---|---|
 | **Linux** | **Verified.** Every guarantee below is checked by the tests named with it, run on Linux (ext4, Python 3.12.11, SQLite 3.47.1). |
 | macOS | **Not verified.** The same POSIX code is loaded, and the POSIX tests would run there, but they have never been run on macOS. Known gap: macOS access-control lists are checked before the permission bits, so 0600/0700 alone may not keep a file private, and nothing checks for such lists yet. |
-| Windows | **No private-storage guarantee.** `_windows.py` keeps ChangePulse usable on a best-effort basis (see "Windows today" below). It has not been run on Windows. |
+| Windows | **No private-storage guarantee.** `_windows.py` keeps ChangePlus usable on a best-effort basis (see "Windows today" below). It has not been run on Windows. |
 
 ### Linux guarantees
 
@@ -354,7 +375,7 @@ to work around a problem.
   anyone else is refused.
 - A folder open to other users (any group or other bit) is tightened to 0700 only if
   all of these hold:
-  - it is ChangePulse's default location (`Paths.default_location`, set only by
+  - it is ChangePlus's default location (`Paths.default_location`, set only by
     `Paths.default()`);
   - it is not reached through a symbolic link;
   - it is owned by the user.
@@ -374,7 +395,7 @@ to work around a problem.
    - Each existing side file must be a regular file with one name, owned by the
      user. A symbolic link, hard link, FIFO or folder is refused before the database
      is created.
-   - A new database is created by ChangePulse with `O_CREAT | O_EXCL | O_NOFOLLOW`
+   - A new database is created by ChangePlus with `O_CREAT | O_EXCL | O_NOFOLLOW`
      and mode 0600. `O_EXCL` never follows a link, so a dangling link cannot create a
      file elsewhere.
    - An existing database is checked with `lstat` only. It must not be a symbolic
@@ -389,7 +410,7 @@ to work around a problem.
 
 Existing databases keep all their data (`test_existing_database_is_kept_and_tightened`).
 
-**Why existing files are never opened by ChangePulse** (tests:
+**Why existing files are never opened by ChangePlus** (tests:
 `test_opening_never_drops_another_connections_lock`): on POSIX, closing any
 descriptor for a file drops every lock this process holds on it, including the locks
 of another SQLite connection in the same process. Measured with SQLite 3.47.1:
@@ -414,12 +435,12 @@ those files.
 **Measured SQLite facts this design relies on, or rules out:**
 - SQLite's `nofollow` URI parameter is silently ignored. A database opened with
   `?nofollow=1` through a symbolic link opened normally. Python 3.12's
-  `sqlite3.connect` cannot pass SQLite's `SQLITE_OPEN_NOFOLLOW` flag. ChangePulse
+  `sqlite3.connect` cannot pass SQLite's `SQLITE_OPEN_NOFOLLOW` flag. ChangePlus
   therefore does not rely on SQLite to refuse links.
 - SQLite resolves symbolic links in the database path. Through a link it opens, and
   creates `-wal` and `-shm` next to, the link's target. A dangling link made SQLite
   create the target. Both are now refused before SQLite runs.
-- This SQLite build refuses a symbolic link at `-wal` or `-shm` by itself. ChangePulse
+- This SQLite build refuses a symbolic link at `-wal` or `-shm` by itself. ChangePlus
   does not depend on that: it refuses them first.
 
 ### Limitations (Linux)
@@ -437,14 +458,14 @@ those files.
     the same regular file.
 
   The private, user-owned data folder means only processes running as the user can
-  make such a swap. ChangePulse does not defend against code that already runs as
+  make such a swap. ChangePlus does not defend against code that already runs as
   the user.
 - **Only the final path component is protected from links.** Folders above the data
   folder, or a data folder placed elsewhere through a link, are followed.
 - **Filesystems without POSIX permissions** (FAT, exFAT, some network and FUSE
   mounts) are not supported for private storage.
   - If `chmod` or `fchmod` fails there, the operation is refused.
-  - If the filesystem reports modes it does not enforce, ChangePulse cannot tell,
+  - If the filesystem reports modes it does not enforce, ChangePlus cannot tell,
     and makes no privacy guarantee there.
 - **Linux access-control lists:** 0600 and 0700 leave named users and groups no
   effective access. This follows from how Linux applies the mode to the list, and is
@@ -453,7 +474,7 @@ those files.
 
 ### Windows today (no guarantee)
 
-`_windows.py` exists so ChangePulse keeps working on Windows without claiming
+`_windows.py` exists so ChangePlus keeps working on Windows without claiming
 private storage:
 - Links and other reparse points are refused only when seen by `lstat` before an
   open, which is a racy check.

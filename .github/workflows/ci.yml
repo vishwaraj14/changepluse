@@ -37,7 +37,7 @@ jobs:
         python: ["3.11", "3.12", "3.13"]
     env:
       UV_PYTHON: ${{ matrix.python }}
-      CHANGEPULSE_TEST_GIT: /usr/bin/git
+      CHANGEPLUS_TEST_GIT: /usr/bin/git
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -63,16 +63,22 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv build
-      - run: uv tool install dist/changepulse_dev-*.whl
+      - run: uv tool install dist/changeplus_dev-*.whl
       - run: |
           export PATH="$(uv tool dir --bin):$PATH"
-          changepulse --version
+          changeplus --version
           examples/demo/create.sh "$RUNNER_TEMP/demo"
           source "$RUNNER_TEMP/demo/env.sh"
           cd "$RUNNER_TEMP/demo/shop"
-          changepulse init --yes --author "Maya Rao"
-          changepulse daily
-          changepulse standup --author me
-          changepulse init --yes --code
-          changepulse changes --last 3
-          changepulse release --base v1.0 --head v1.1 --audience customer
+          changeplus init --yes --author "Maya Rao"
+          changeplus daily
+          changeplus standup --author me
+          changeplus init --yes --code
+          changeplus changes --last 3
+          changeplus release --base v1.0 --head v1.1 --audience customer
+      - name: The old command name
+        run: |
+          uv build compat/changepulse-dev --out-dir dist
+          uv venv "$RUNNER_TEMP/old-name"
+          uv pip install --python "$RUNNER_TEMP/old-name" dist/changeplus_dev-*.whl dist/changepulse_dev-*.whl
+          "$RUNNER_TEMP/old-name/bin/changepulse" --version

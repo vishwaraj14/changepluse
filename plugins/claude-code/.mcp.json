@@ -1,7 +1,7 @@
 {
   "mcpServers": {
-    "changepulse": {
-      "command": "changepulse",
+    "changeplus": {
+      "command": "changeplus",
       "args": ["mcp", "--repo", "${CLAUDE_PROJECT_DIR}", "--release-host", "claude-code"]
     }
   }

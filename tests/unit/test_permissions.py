@@ -6,14 +6,14 @@ from pathlib import Path
 
 import pytest
 
-from changepulse.config.permissions import (
+from changeplus.config.permissions import (
     code_access_granted,
     granted_repositories,
     history_access_granted,
     set_code_access,
     set_history_access,
 )
-from changepulse.models import ConfigError
+from changeplus.models import ConfigError
 
 ROOT = Path("/work/project")
 

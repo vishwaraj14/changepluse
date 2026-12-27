@@ -12,11 +12,11 @@ from pathlib import Path
 
 import pytest
 
-from changepulse.config.paths import repo_key
-from changepulse.config.settings import ReportSettings, Settings
-from changepulse.core import daily as daily_module
-from changepulse.core.daily import DailyRequest, DailyResult, run_daily
-from changepulse.models import (
+from changeplus.config.paths import repo_key
+from changeplus.config.settings import ReportSettings, Settings
+from changeplus.core import daily as daily_module
+from changeplus.core.daily import DailyRequest, DailyResult, run_daily
+from changeplus.models import (
     ConfigError,
     ReportMode,
     RunInProgressError,
@@ -24,8 +24,8 @@ from changepulse.models import (
     SetupRequiredError,
     StorageError,
 )
-from changepulse.reports import persist
-from changepulse.storage.db import SQLiteStore
+from changeplus.reports import persist
+from changeplus.storage.db import SQLiteStore
 from tests.integration.test_collect import _partial, commit
 from tests.markup import assert_no_foreign_markup, shown
 from tests.security.conftest import Lab, Snapshot, allow
@@ -303,10 +303,10 @@ KILL = """
 import os, signal, sys
 from datetime import datetime, UTC
 from pathlib import Path
-from changepulse.config.paths import Paths
-from changepulse.core import daily
-from changepulse.reports import persist
-from changepulse.storage.db import SQLiteStore
+from changeplus.config.paths import Paths
+from changeplus.core import daily
+from changeplus.reports import persist
+from changeplus.storage.db import SQLiteStore
 repo, config, data, git, where = sys.argv[1:]
 def die(*a, **k): os.kill(os.getpid(), signal.SIGKILL)
 if where == "before the rename":

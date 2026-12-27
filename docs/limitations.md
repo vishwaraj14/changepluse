@@ -1,13 +1,13 @@
 # Limitations
 
-What ChangePulse cannot do, and what its reports do not prove.
+What ChangePlus cannot do, and what its reports do not prove.
 
 ## Platforms
 
 | Platform | Status |
 |---|---|
 | Linux | Tested, with git 2.30.9, 2.34.1, 2.44.4 and 2.56.1 |
-| macOS | Never tested. The files ChangePulse keeps may be less private there. |
+| macOS | Never tested. The files ChangePlus keeps may be less private there. |
 | Windows | Not supported. Opening a repository is refused. |
 
 ## What reports cover
@@ -21,7 +21,7 @@ What ChangePulse cannot do, and what its reports do not prove.
 
 ## What reports do not prove
 
-- **Commit messages are claims.** ChangePulse reports what authors wrote. It does not check what the
+- **Commit messages are claims.** ChangePlus reports what authors wrote. It does not check what the
   code does.
 - **Dates can be set by anyone.** They do not prove when work was done.
 - **Line counts do not measure effort or quality.** Do not use them to compare people.
@@ -37,15 +37,20 @@ What ChangePulse cannot do, and what its reports do not prove.
 
 ## Release notes
 
-- You choose the range with `--base` and `--head`. ChangePulse does not find the previous version.
+- You choose the range with `--base` and `--head`. ChangePlus does not find the previous version.
 - The checks for unsupported claims are lists of English words. They miss claims in other words or
   languages.
 - "Only you can approve" protects against mistakes, not against a hostile program that runs as your
   user. Such a program could imitate a terminal.
 
+## Moving from ChangePulse
+
+- Only data on Linux was tested. Links inside the old reports folder are not copied, and are named.
+- If you used both programs, their histories are not merged.
+
 ## Privacy
 
-- ChangePulse's own commands contact no service. **An AI assistant that you connect sends what it
+- ChangePlus's own commands contact no service. **An AI assistant that you connect sends what it
   receives to its provider.** See [Privacy](../README.md#privacy).
 - Secrets are recognized by their shape. An ordinary password in a commit message is not recognized.
 - Authors' email addresses are left out, but an address typed in a commit message stays.

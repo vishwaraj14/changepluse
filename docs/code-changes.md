@@ -1,33 +1,33 @@
 # Changed functions and classes
 
-`changepulse changes` shows which functions, classes and methods a commit added, modified or removed.
-It needs two things that ChangePulse otherwise does without: the parsers, and your permission to read
+`changeplus changes` shows which functions, classes and methods a commit added, modified or removed.
+It needs two things that ChangePlus otherwise does without: the parsers, and your permission to read
 source code.
 
 ## Set up
 
-Install ChangePulse with the `code-intelligence` extra:
+Install ChangePlus with the `code-intelligence` extra:
 
 ```sh
-uv tool install "changepulse-dev[code-intelligence]"
+uv tool install "changeplus-dev[code-intelligence]"
 ```
 
-Then allow it for a repository. This is a separate decision from `changepulse init`:
+Then allow it for a repository. This is a separate decision from `changeplus init`:
 
 ```sh
-changepulse init --code
+changeplus init --code
 ```
 
-`changepulse init --list` shows where you allowed it. `changepulse init --revoke --code` withdraws only
-this, and `changepulse init --revoke` withdraws everything.
+`changeplus init --list` shows where you allowed it. `changeplus init --revoke --code` withdraws only
+this, and `changeplus init --revoke` withdraws everything.
 
 ## Use
 
 ```sh
-changepulse changes                          # the newest commit
-changepulse changes 4f4fe22                  # one commit, branch or tag
-changepulse changes --last 5                 # the newest commits
-changepulse changes --from v1.0 --to v1.1    # after v1.0, up to and including v1.1
+changeplus changes                          # the newest commit
+changeplus changes 4f4fe22                  # one commit, branch or tag
+changeplus changes --last 5                 # the newest commits
+changeplus changes --from v1.0 --to v1.1    # after v1.0, up to and including v1.1
 ```
 
 ```
@@ -54,7 +54,7 @@ If a level cannot be reached, you still get the one before it, and the reason.
 `--tests` also looks for the tests that use what changed:
 
 ```sh
-changepulse changes 4f4fe22 --tests
+changeplus changes 4f4fe22 --tests
 ```
 
 ```
@@ -69,17 +69,17 @@ changepulse changes 4f4fe22 --tests
 | `confirmed` | The test file imports from the changed file and uses the changed function, class or method |
 | `possible` | It uses only the class around a changed method, calls a method of that name on something unknown, or is only named after the changed file |
 
-For removed code, ChangePulse searches the version before the commit and says so. No test is run, so
+For removed code, ChangePlus searches the version before the commit and says so. No test is run, so
 this does not show that a test covers the changed lines, or passes.
 
 ## Grouped activity
 
-`changepulse activity` puts commits together that belong together, and gives the reason for every
+`changeplus activity` puts commits together that belong together, and gives the reason for every
 connection:
 
 ```sh
-changepulse activity                         # the newest 20 commits
-changepulse activity --since 2026-12-01      # also --until, --last, --from, --to and --author
+changeplus activity                         # the newest 20 commits
+changeplus activity --since 2026-12-01      # also --until, --last, --from, --to and --author
 ```
 
 ```
@@ -135,7 +135,7 @@ A changed comment or changed formatting inside a function counts as a modified f
 
 ## Privacy
 
-Everything happens on your computer. ChangePulse reads the changed source files of the commits you ask
+Everything happens on your computer. ChangePlus reads the changed source files of the commits you ask
 about. For `--tests` and `activity` it also reads test files and package index files, such as
 `__init__.py`, that did not change. It keeps names and line numbers while it works. It does not store or show source text. It never opens files
 called `.env`, `secrets`, `credentials` or like an SSH key, even if they end in `.py` or `.js`.

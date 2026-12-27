@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Creates a small made-up project to try ChangePulse on, in a new folder:
+# Creates a small made-up project to try ChangePlus on, in a new folder:
 #
 #   examples/demo/create.sh FOLDER
 #
 #   FOLDER/shop      a git repository with nine commits by two invented people
-#   FOLDER/env.sh    keeps ChangePulse's settings and reports for the demo in FOLDER too
+#   FOLDER/env.sh    keeps ChangePlus's settings and reports for the demo in FOLDER too
 #
 # Nothing outside FOLDER is read or changed. Delete FOLDER to remove everything.
 set -euo pipefail
@@ -66,8 +66,8 @@ EOF
 
 echo "Created $root/shop"
 echo
-echo "To try ChangePulse on it, run:"
+echo "To try ChangePlus on it, run:"
 echo "  source $(printf %q "$root/env.sh")"
 echo "  cd $(printf %q "$root/shop")"
-echo "  changepulse init --author \"Maya Rao\""
-echo "  changepulse daily"
+echo "  changeplus init --author \"Maya Rao\""
+echo "  changeplus daily"

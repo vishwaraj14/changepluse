@@ -1,9 +1,22 @@
 # Changelog
 
-Changes that users of ChangePulse will notice. The format follows
+Changes that users of ChangePlus will notice. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## 0.2.0 (not released)
+
+### New name
+
+ChangePulse is now called **ChangePlus**. The commands, options, MCP tools and reports are the same.
+
+- The package is `changeplus-dev` and the command is `changeplus`. See
+  [Moving from ChangePulse](docs/installation.md#moving-from-changepulse).
+- The first command copies your settings, permissions, history and reports to the new folders, and keeps
+  a backup of the database. The old folders are not deleted. `migrate` shows what was done.
+- `changepulse-dev` remains as a small package that forwards the old command.
+- In Claude Code, the plugin and its skills are called `changeplus`. If you allowed its tools by name,
+  allow them again under `mcp__plugin_changeplus_changeplus__`.
+- In JSON reports, `generator.name` is now `changeplus`.
 
 ### Added
 
@@ -18,8 +31,7 @@ Changes that users of ChangePulse will notice. The format follows
 
 ### Good to know
 
-- If you go back to 0.1.0 after using `init --code`, it still reads your permissions but refuses to
-  change them. Run `changepulse init --revoke --code` first.
+- If you go back to 0.1.0, it uses the old folders. What you did with ChangePlus is not in them.
 
 ## 0.1.0
 

@@ -20,7 +20,7 @@ htmlcov/
 *.pem
 *.key
 
-# ChangePulse's own local data, if a data folder is ever placed here
+# ChangePlus's own local data, if a data folder is ever placed here
 *.db
 *.db-wal
 *.db-shm

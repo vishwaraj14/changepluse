@@ -6,9 +6,9 @@ from dataclasses import replace
 
 import pytest
 
-from changepulse.analysis.messages import Sorted, co_authors, sort_commits
-from changepulse.core.release_model import Section
-from changepulse.models import Commit
+from changeplus.analysis.messages import Sorted, co_authors, sort_commits
+from changeplus.core.release_model import Section
+from changeplus.models import Commit
 from tests.conftest import CommitFactory, sha_for
 
 

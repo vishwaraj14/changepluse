@@ -1,7 +1,7 @@
-"""Fixtures for the git behaviour tests. Git binaries come from CHANGEPULSE_TEST_GIT (os.pathsep-separated).
+"""Fixtures for the git behaviour tests. Git binaries come from CHANGEPLUS_TEST_GIT (os.pathsep-separated).
 
 Without that variable every test here is skipped (empty parameter set).
-Evidence records go to the file named by CHANGEPULSE_GIT_EVIDENCE, if set.
+Evidence records go to the file named by CHANGEPLUS_GIT_EVIDENCE, if set.
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ def all_git_bins() -> list[GitBin]:
 
 @pytest.fixture(scope="session")
 def evidence() -> str | None:
-    return os.environ.get("CHANGEPULSE_GIT_EVIDENCE")
+    return os.environ.get("CHANGEPLUS_GIT_EVIDENCE")
 
 
 @pytest.fixture(scope="session")

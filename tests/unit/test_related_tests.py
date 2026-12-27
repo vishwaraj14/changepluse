@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from changepulse.analysis import related_tests
-from changepulse.analysis.languages import language_of
-from changepulse.analysis.related_tests import (
+from changeplus.analysis import related_tests
+from changeplus.analysis.languages import language_of
+from changeplus.analysis.related_tests import (
     FEW_TESTS,
     Changed,
     Confidence,
@@ -14,8 +14,8 @@ from changepulse.analysis.related_tests import (
     find_related,
     is_test,
 )
-from changepulse.analysis.resolve import Tree, View
-from changepulse.analysis.syntax import extract
+from changeplus.analysis.resolve import Tree, View
+from changeplus.analysis.syntax import extract
 
 pytest.importorskip("tree_sitter")
 

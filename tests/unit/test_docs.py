@@ -44,5 +44,23 @@ def test_links_and_paths(page: Path) -> None:
     assert not re.search(r"(/home/|/Users/|[A-Z]:\\)\w", text), "a path from someone's computer"
 
 
+def test_the_old_name_is_only_where_it_is_needed() -> None:
+    """For moving from it, and in the history of 0.1.0."""
+    expected = {
+        ".github/workflows/ci.yml", ".github/workflows/publish.yml", "CHANGELOG.md",
+        "CONTRIBUTING.md", "README.md", "docs/architecture.md", "docs/installation.md",
+        "docs/limitations.md", "plugins/claude-code/README.md", "src/changeplus/cli/main.py",
+        "src/changeplus/config/settings.py", "src/changeplus/core/migrate.py",
+        "tests/integration/test_migrate.py", "tests/unit/test_versions.py",
+    }  # fmt: skip
+    top = ("*.md", "*.toml", ".agents/**/*", ".github/**/*", "docs/**/*", "examples/**/*",
+           "plugins/**/*", "src/**/*", "tests/**/*")  # fmt: skip
+    files = {f for pattern in top for f in ROOT.glob(pattern)
+             if f.is_file() and "__pycache__" not in f.parts}  # fmt: skip
+    old = re.compile(rb"change[-_ ]?pulse", re.I)
+    found = {f.relative_to(ROOT).as_posix() for f in files if old.search(f.read_bytes())}
+    assert found <= expected, found - expected
+
+
 def test_all_pages_are_found() -> None:
     assert {"README.md", "limitations.md", "codex.md"} <= {page.name for page in PAGES}

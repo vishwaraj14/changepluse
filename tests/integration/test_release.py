@@ -18,10 +18,10 @@ import pytest
 from mcp import Client
 from mcp.types import CallToolResult
 
-from changepulse.cli import main as cli
-from changepulse.config.paths import Paths
-from changepulse.core.release import Release, ReleaseDesk, ReleaseRequest, start_release
-from changepulse.core.release_model import (
+from changeplus.cli import main as cli
+from changeplus.config.paths import Paths
+from changeplus.core.release import Release, ReleaseDesk, ReleaseRequest, start_release
+from changeplus.core.release_model import (
     Answers,
     Audience,
     ReleaseHost,
@@ -30,10 +30,10 @@ from changepulse.core.release_model import (
     Tone,
     Wording,
 )
-from changepulse.mcp import server as server_module
-from changepulse.mcp.server import build_server
-from changepulse.models import (
-    ChangePulseError,
+from changeplus.mcp import server as server_module
+from changeplus.mcp.server import build_server
+from changeplus.models import (
+    ChangePlusError,
     PersistError,
     ReleaseError,
     ReportNotFoundError,
@@ -41,9 +41,9 @@ from changepulse.models import (
     RunKind,
     RunStatus,
 )
-from changepulse.reports import persist
-from changepulse.reports.release import default_summary
-from changepulse.storage.db import SQLiteStore
+from changeplus.reports import persist
+from changeplus.reports.release import default_summary
+from changeplus.storage.db import SQLiteStore
 from tests.integration.test_cli import Shell
 from tests.integration.test_cli import shell as _shell_fixture
 from tests.integration.test_collect import _partial, commit
@@ -320,7 +320,7 @@ def test_vanished_or_changed_evidence_blocks_approval(world: World) -> None:
     world.lab.plain(world.repo, "reflog", "expire", "--expire=now", "--all")
     world.lab.plain(world.repo, "gc", "-q", "--prune=now")
     with (
-        pytest.raises(ChangePulseError),
+        pytest.raises(ChangePlusError),
         world.desk().review(other.evidence.run_id) as review,
     ):
         review.save(answers)
@@ -349,9 +349,9 @@ def test_evidence_that_disagrees_with_git_blocks_approval(world: World) -> None:
 KILL = """
 import os, signal, sys
 from pathlib import Path
-from changepulse.config.paths import Paths
-from changepulse.core.release import ReleaseDesk
-from changepulse.reports import persist
+from changeplus.config.paths import Paths
+from changeplus.core.release import ReleaseDesk
+from changeplus.reports import persist
 repo, config, data, git, run_id, where = sys.argv[1:]
 def die(*a, **k): os.kill(os.getpid(), signal.SIGKILL)
 desk = ReleaseDesk(Path(repo), paths=Paths(Path(config), Path(data)), git=Path(git))
@@ -535,7 +535,7 @@ def test_consent_for_another_host_does_not_count(world: World, agent: Agent) -> 
 
 def test_shared_code_names_no_provider() -> None:
     """Only the table of tested hosts may name one, so that consent texts stay true."""
-    source = Path(__file__).parents[2] / "src/changepulse"
+    source = Path(__file__).parents[2] / "src/changeplus"
     named = {p.name for p in source.rglob("*.py")
              if re.search("anthropic|openai|claude", p.read_text(), re.I)}  # fmt: skip
     assert named <= {"release_model.py", "main.py"}
@@ -686,9 +686,9 @@ def test_hostile_text_stays_text(world: World) -> None:
 def test_access_is_needed(world: World) -> None:
     run_id = world.start().evidence.run_id
     world.lab.paths.permissions_file.unlink()
-    with pytest.raises(ChangePulseError):
+    with pytest.raises(ChangePlusError):
         world.start()
-    with pytest.raises(ChangePulseError):
+    with pytest.raises(ChangePlusError):
         world.desk().get(run_id)
 
 

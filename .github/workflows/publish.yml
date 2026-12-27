@@ -2,8 +2,15 @@ name: Publish to PyPI
 
 # Started by hand: Actions > Publish to PyPI > Run workflow. PyPI trusts this file and the "pypi"
 # environment of this repository (Trusted Publishing), so there is no token to store.
+# changepulse-dev is the old name: a small package that needs changeplus-dev, so publish that first.
 on:
   workflow_dispatch:
+    inputs:
+      package:
+        description: Which package to publish
+        type: choice
+        options: [changeplus-dev, changepulse-dev]
+        default: changeplus-dev
 
 permissions: {}
 
@@ -20,7 +27,7 @@ jobs:
       contents: read
     env:
       UV_LOCKED: "1"
-      CHANGEPULSE_TEST_GIT: /usr/bin/git
+      CHANGEPLUS_TEST_GIT: /usr/bin/git
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,11 +37,14 @@ jobs:
           enable-cache: false
       - run: uv sync --extra dev
       - run: uv run --no-sync pytest
-      - run: uv build
+      - if: inputs.package == 'changeplus-dev'
+        run: uv build
+      - if: inputs.package == 'changepulse-dev'
+        run: uv build compat/changepulse-dev --out-dir dist
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist
-          path: dist/changepulse_dev-*
+          path: dist/change*_dev-*
           if-no-files-found: error
 
   publish:
@@ -43,7 +53,7 @@ jobs:
     timeout-minutes: 10
     environment:
       name: pypi
-      url: https://pypi.org/project/changepulse-dev/
+      url: https://pypi.org/project/${{ inputs.package }}/
     permissions:
       id-token: write
     steps:

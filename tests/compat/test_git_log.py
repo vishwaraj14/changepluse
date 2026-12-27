@@ -126,7 +126,7 @@ def test_duplicate_input_is_recorded_and_identical_across_versions(
 ) -> None:
     """The collector de-duplicates before calling git; git's own handling is recorded and must not vary."""
     if not all_git_bins:
-        pytest.skip("CHANGEPULSE_TEST_GIT not set")
+        pytest.skip("CHANGEPLUS_TEST_GIT not set")
     results: dict[str, list[str]] = {}
     for git in all_git_bins:
         home, hooks = tmp_path / f"h-{git.label}", tmp_path / f"k-{git.label}"

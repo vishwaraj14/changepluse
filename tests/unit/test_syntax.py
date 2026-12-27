@@ -7,11 +7,11 @@ import sys
 
 import pytest
 
-from changepulse.analysis import worker
-from changepulse.analysis.languages import is_private, language_of
-from changepulse.analysis.parsing import Source, parse_all
-from changepulse.analysis.symbols import compare
-from changepulse.analysis.syntax import MAX_SYMBOLS, Parsed, extract
+from changeplus.analysis import worker
+from changeplus.analysis.languages import is_private, language_of
+from changeplus.analysis.parsing import Source, parse_all
+from changeplus.analysis.symbols import compare
+from changeplus.analysis.syntax import MAX_SYMBOLS, Parsed, extract
 
 pytest.importorskip("tree_sitter")
 
@@ -181,7 +181,7 @@ def test_the_process_is_limited_and_inherits_nothing(monkeypatch: pytest.MonkeyP
     assert isinstance(parse_all([GOOD])[0], Parsed)
     assert seen["env"] == {}
     script = (
-        "from changepulse.analysis import worker; worker._limit()\n"
+        "from changeplus.analysis import worker; worker._limit()\n"
         "try: x = bytearray(2 * 1024**3)\n"
         "except MemoryError: print('no memory')\n"
         "import tempfile\n"

@@ -14,9 +14,9 @@ import pytest
 from mcp import Client
 from mcp.types import CallToolResult, TextContent
 
-from changepulse.core.daily import DailyRequest, run_daily
-from changepulse.core.release_model import ReleaseHost
-from changepulse.mcp.server import build_server
+from changeplus.core.daily import DailyRequest, run_daily
+from changeplus.core.release_model import ReleaseHost
+from changeplus.mcp.server import build_server
 from tests.integration.test_collect import commit
 from tests.security.conftest import Lab, allow
 
@@ -184,12 +184,12 @@ def test_no_source_emails_bodies_or_secrets(lab: Lab) -> None:
 
 def test_plugin_matches_the_server() -> None:
     skill = (PLUGIN / "skills/daily-summary/SKILL.md").read_text()
-    assert set(re.findall(r"mcp__plugin_changepulse_changepulse__(\w+)", skill)) == TOOLS
+    assert set(re.findall(r"mcp__plugin_changeplus_changeplus__(\w+)", skill)) == TOOLS
     assert set(re.findall(r"`((?:get|list)_\w+)`", skill)) <= TOOLS
     release = (PLUGIN / "skills/release-notes/SKILL.md").read_text()
-    tools = set(re.findall(r"mcp__plugin_changepulse_changepulse__(\w+)", release))
+    tools = set(re.findall(r"mcp__plugin_changeplus_changeplus__(\w+)", release))
     assert tools == RELEASE_TOOLS
-    config = json.loads((PLUGIN / ".mcp.json").read_text())["mcpServers"]["changepulse"]
+    config = json.loads((PLUGIN / ".mcp.json").read_text())["mcpServers"]["changeplus"]
     assert config["args"][0] == "mcp"
     assert config["args"][-2:] == ["--release-host", ReleaseHost.CLAUDE_CODE.value]
-    assert json.loads((PLUGIN / ".claude-plugin/plugin.json").read_text())["name"] == "changepulse"
+    assert json.loads((PLUGIN / ".claude-plugin/plugin.json").read_text())["name"] == "changeplus"

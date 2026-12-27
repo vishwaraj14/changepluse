@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from changepulse.analysis.grouping import (
+from changeplus.analysis.grouping import (
     BROAD_FILES,
     MERGED_TOGETHER,
     Facts,

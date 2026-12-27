@@ -22,6 +22,14 @@ changepulse --version
 uv installs it with its dependencies in an environment of its own. If the command is not found, run
 `uv tool update-shell` and open a new terminal.
 
+To also see [which functions and classes changed](code-changes.md), install the parsers with it:
+
+```sh
+uv tool install "changepulse-dev[code-intelligence]"
+```
+
+Everything else works without them.
+
 ## Install with pip
 
 Use a virtual environment:

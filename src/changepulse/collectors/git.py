@@ -29,9 +29,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import IO
 
+from changepulse.analysis.languages import CODE_PATHS
 from changepulse.config.paths import Paths
-from changepulse.config.permissions import history_access_granted
+from changepulse.config.permissions import code_access_granted, history_access_granted
 from changepulse.models import (
+    CodeAccessRequiredError,
     GitCommandRefusedError,
     GitError,
     GitOutputLimitError,
@@ -107,10 +109,16 @@ class _Command:
     reads_shas: bool = False
     exit_codes: frozenset[int] = frozenset({0})
     history: bool = True
+    code: bool = False  # returns source code, which needs its own permission
+    tail: tuple[str, ...] = ()  # must end the arguments, exactly as written here
 
     def accepts(self, args: Sequence[str], *, has_shas: bool) -> bool:
         if has_shas != self.reads_shas:
             return False
+        if self.tail:
+            if tuple(args[-len(self.tail) :]) != self.tail:
+                return False
+            args = args[: -len(self.tail)]
         count = next((i for i, a in enumerate(args) if not a.startswith("-")), len(args))
         options, operands = args[:count], args[count:]
         plain = {o for o in options if not self._is_numeric(o)}
@@ -130,6 +138,12 @@ _NUMSTAT = frozenset({"-z", "-r", "-M", "--numstat", "--no-ext-diff", "--no-text
 _RAW_ONLY = frozenset({"-z", "-r", "--raw", "--no-ext-diff", "--no-textconv"})
 _DIFF_EXTRA = frozenset({"--root", "--always", "--no-color", "--submodule=short"})
 _WITH_RAW = _DIFF_EXTRA | {"--raw"}
+# Only source files with a known ending are named, so git never shows any other file's content.
+# --text: an attribute in the repository cannot hide a source file by calling it binary.
+_PATCH = frozenset({"-r", "-M", "--root", "--always", "--raw", "-p", "--unified=0",
+                    "--inter-hunk-context=0", "--diff-algorithm=myers", "--full-index", "--text",
+                    "--no-color", "--no-ext-diff", "--no-textconv"})  # fmt: skip
+_CODE_ONLY = ("--", *CODE_PATHS)
 _YES_NO = frozenset({0, 1})
 
 _COMMANDS: dict[str, tuple[_Command, ...]] = {
@@ -158,8 +172,11 @@ _COMMANDS: dict[str, tuple[_Command, ...]] = {
         # Without line counts and renames, only folder listings are read, never file content.
         _Command(required=_RAW_ONLY | {"--stdin"}, optional=_DIFF_EXTRA, reads_shas=True),
         _Command(required=_RAW_ONLY, optional=_DIFF_EXTRA, operand=_SHA, operands=(2, 2)),
+        _Command(required=_PATCH | {"--stdin"}, reads_shas=True, code=True, tail=_CODE_ONLY),
+        _Command(required=_PATCH, operand=_SHA, operands=(2, 2), code=True, tail=_CODE_ONLY),
     ),
     "cat-file": (
+        _Command(required=frozenset({"--batch"}), reads_shas=True, code=True),
         _Command(required=frozenset({"--batch-check"}), reads_shas=True),
         _Command(required=frozenset({"-t"}), operand=_SHA, operands=(1, 1)),
         # `cat-file commit <sha>`: git refuses anything that is not a commit, such as a file.
@@ -458,11 +475,12 @@ class GitRepository:
 
     def __init__(
         self, layout: RepositoryLayout, program: GitProgram, empty: Path, limits: GitLimits,
-        *, history_allowed: bool,
+        *, history_allowed: bool, code_allowed: bool = False,
     ) -> None:  # fmt: skip
         self.layout = layout
         self.program = program
         self.history_allowed = history_allowed
+        self.code_allowed = history_allowed and code_allowed
         self._empty = empty
         self._limits = limits
 
@@ -471,6 +489,8 @@ class GitRepository:
         command = _find_command(subcommand, args, shas)
         if command.history:
             self.require_history()
+        if command.code:
+            self.require_code()
         if shas is not None and not shas:
             return GitResult(b"", 0, reported_problem=False)  # git log would show HEAD instead
         stdin = "".join(f"{sha}\n" for sha in shas or ()).encode("ascii")
@@ -508,6 +528,15 @@ class GitRepository:
             raise SetupRequiredError(
                 f"ChangePulse may not read the history of {safe_diagnostic(self.layout.root)} yet",
                 hint="run changepulse init in the repository to allow it",
+            )
+
+    def require_code(self) -> None:
+        """Raise unless the user allowed reading source code, a separate decision."""
+        self.require_history()
+        if not self.code_allowed:
+            raise CodeAccessRequiredError(
+                f"ChangePulse may not read the source code of {safe_diagnostic(self.layout.root)}",
+                hint="run changepulse init --code in the repository to allow it",
             )
 
     def _call(
@@ -556,7 +585,10 @@ def open_repository(
         path, lambda file: _read_config(program.path, empty, limits, file)
     )
     allowed = history_access_granted(paths.permissions_file, layout.root)
-    repository = GitRepository(layout, program, empty, limits, history_allowed=allowed)
+    code = code_access_granted(paths.permissions_file, layout.root)
+    repository = GitRepository(
+        layout, program, empty, limits, history_allowed=allowed, code_allowed=code
+    )
     repository._confirm_location()
     return repository
 

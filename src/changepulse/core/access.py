@@ -9,7 +9,11 @@ from pathlib import Path
 
 from changepulse.collectors.git import open_repository
 from changepulse.config.paths import Paths
-from changepulse.config.permissions import set_history_access, write_private
+from changepulse.config.permissions import (
+    set_code_access,
+    set_history_access,
+    write_private,
+)
 from changepulse.config.settings import Settings
 from changepulse.reports.persist import repository_lock
 from changepulse.storage import open_store
@@ -45,9 +49,11 @@ class AccessChange:
 
 def change_access(
     repository: Path, *, allowed: bool, paths: Paths, settings: Settings, now: datetime,
-    git: Path | None = None,
+    git: Path | None = None, code: bool = False,
 ) -> AccessChange:  # fmt: skip
     """Record the user's decision for one repository. Reads none of its history.
+
+    With ``code``, the decision is about source code only; history access stays as it is.
 
     Access is given only to a repository that passes validation, but can always be withdrawn.
     """
@@ -57,11 +63,12 @@ def change_access(
     )  # fmt: skip
     with repository_lock(paths, "permissions"):
         ensure_private_dir(paths.config_dir, may_tighten=paths.default_location)
-        changed = set_history_access(paths.permissions_file, root, allowed=allowed)
+        record = set_code_access if code else set_history_access
+        changed = record(paths.permissions_file, root, allowed=allowed)
     if changed:
         store = open_store(settings.storage, paths)
         try:
-            action = "grant_history" if allowed else "revoke_history"
+            action = f"{'grant' if allowed else 'revoke'}_{'code' if code else 'history'}"
             store.record_audit(now, "user", action, str(root), {})
         finally:
             store.close()

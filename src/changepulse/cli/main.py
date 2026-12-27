@@ -23,9 +23,10 @@ from rich.text import Text
 from changepulse import __version__
 from changepulse.cli import release as release_ui
 from changepulse.config.paths import Paths
-from changepulse.config.permissions import granted_repositories
+from changepulse.config.permissions import code_access_granted, granted_repositories
 from changepulse.config.settings import Settings, load_settings
 from changepulse.core.access import change_access, create_config, find_repository
+from changepulse.core.changes import ChangesRequest, analyze
 from changepulse.core.daily import DailyRequest, run_daily, utc_now
 from changepulse.core.dates import load_zone, parse_report_date
 from changepulse.core.history import list_reports, report_by_id, reports_of_day, search
@@ -34,6 +35,7 @@ from changepulse.core.release_model import Audience, ReleaseHost, Tone
 from changepulse.core.summary import SummaryRequest, standup, summarize
 from changepulse.models import ChangePulseError, ConfigError, ReportMode
 from changepulse.reports import activity, snapshot
+from changepulse.reports import changes as code_changes
 from changepulse.reports.persist import to_json
 from changepulse.security.redact import safe_diagnostic, visible
 
@@ -181,6 +183,17 @@ ChangePulse wants to read the git history of {root}
   asks ChangePulse for: commit messages, names, file names and counts. These can be sensitive.
 """
 
+_CODE_EXPLANATION = """\
+ChangePulse also wants to read source code in {root}
+
+- For the commits you ask about, it reads the changed Python, JavaScript and TypeScript files,
+  to find which functions, classes and methods changed. It does this on this computer, never runs
+  the code, and never opens files such as .env or credentials.
+- It keeps names and line numbers. It does not store, show or pass on the source text.
+- If you connect a coding agent, the agent, and the AI service behind it, can receive those names
+  and line numbers.
+"""
+
 
 @app.command()
 def init(
@@ -189,6 +202,10 @@ def init(
     author: Annotated[
         str | None, typer.Option("--author", help="Your name as it appears in commits.")
     ] = None,
+    code: Annotated[
+        bool, typer.Option("--code", help="Also allow reading source code, to find changed "
+                           "functions and classes. With --revoke: withdraw only that.")
+    ] = False,
     revoke: Annotated[
         bool, typer.Option("--revoke", help="Withdraw access. Stored reports are kept.")
     ] = False,
@@ -200,26 +217,31 @@ def init(
         settings = _settings(paths)
         if show:
             for root in granted_repositories(paths.permissions_file):
-                typer.echo(visible(str(root)))
+                source = code_access_granted(paths.permissions_file, root)
+                typer.echo(visible(str(root)) + ("  (and source code)" if source else ""))
             return
         if author is not None and (not author.strip() or not author.isprintable()):
             raise ConfigError("the author name must be ordinary text")
         repositories = _repositories(paths, repo, False)
         for root in repositories:
             if not revoke and not yes:
-                typer.echo(_EXPLANATION.format(root=visible(str(root)), data=paths.data_dir))
+                explanation = _EXPLANATION + ("\n" + _CODE_EXPLANATION if code else "")
+                typer.echo(explanation.format(root=visible(str(root)), data=paths.data_dir))
                 if not _someone_is_there():
                     raise ConfigError(
                         "nobody can answer here, so access was not allowed",
                         hint="run changepulse init in a terminal, or add --yes if you agree",
                     )
                 typer.confirm("Allow this?", abort=True)
-            change = change_access(
-                root, allowed=not revoke, paths=paths, settings=settings, now=utc_now()
-            )
-            state = "Not allowed" if revoke else "Allowed"
-            again = "" if change.changed else " (no change)"
-            typer.echo(f"{state}: {visible(str(change.root))}{again}")
+            for source in (False, True) if code and not revoke else (code,):
+                change = change_access(
+                    root, allowed=not revoke, paths=paths, settings=settings, now=utc_now(),
+                    code=source,
+                )  # fmt: skip
+                state = "Not allowed" if revoke else "Allowed"
+                what = "source code of " if source else ""
+                again = "" if change.changed else " (no change)"
+                typer.echo(f"{state}: {what}{visible(str(change.root))}{again}")
         if revoke:
             return
         if create_config(paths, author):
@@ -227,7 +249,8 @@ def init(
         elif author is not None and author != settings.report.author:
             typer.echo(f'Your settings file was not changed. Set author = "..." under [report] in '
                        f"{paths.config_file}")  # fmt: skip
-        typer.echo("Next: changepulse daily, or changepulse summary")
+        typer.echo("Next: changepulse changes" if code
+                   else "Next: changepulse daily, or changepulse summary")  # fmt: skip
 
 
 @app.command()
@@ -304,6 +327,32 @@ def summary(
             ),
             output=output, markdown=lambda s: snapshot.render_markdown(s).decode("utf-8"),
             data=snapshot.as_dict,
+        )  # fmt: skip
+
+
+@app.command("changes")
+def changes_command(
+    ref: Annotated[
+        str | None, typer.Argument(help="A commit, branch or tag. Default: the newest commit.")
+    ] = None,
+    repo: Repo = None,
+    start: Annotated[
+        str | None,
+        typer.Option("--from", help="Start after this commit, branch or tag (not included)."),
+    ] = None,
+    end: Annotated[
+        str | None, typer.Option("--to", help="End at this one (included). Default: HEAD.")
+    ] = None,
+    last: Annotated[int | None, typer.Option("--last", help="The newest N commits.")] = None,
+    output: Output = Format.MARKDOWN,
+) -> None:
+    """Show which functions, classes and methods commits changed. Saves nothing."""
+    with _errors():
+        paths = Paths.default()
+        _for_each(
+            _repositories(paths, repo, False),
+            lambda root: analyze(ChangesRequest(root, ref, start, end, last), paths=paths),
+            output=output, markdown=code_changes.changes_markdown, data=code_changes.changes_dict,
         )  # fmt: skip
 
 

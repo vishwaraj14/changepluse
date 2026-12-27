@@ -16,7 +16,9 @@ ChangePulse is in early development. Fixes are made on the `main` branch only.
 - ChangePulse changes a repository it reads
 - An MCP tool reads a repository you did not allow, gives access, or approves a release
 - Another user of the computer can read ChangePulse's files
-- Source files, an author's email address or a recognizable secret appear in a report or MCP answer
+- ChangePulse reads source code without `changepulse init --code`, or opens a file such as `.env`
+- A source file being parsed makes ChangePulse run a program, or stop working
+- Source text, an author's email address or a recognizable secret appear in a report or MCP answer
 
 ## Known limits
 

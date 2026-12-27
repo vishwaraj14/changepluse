@@ -13,6 +13,8 @@ This file covers:
 - collecting commits, and daily runs (`src/changepulse/collectors/`, `core/daily.py`)
 - the command line, summaries and the MCP server (`cli/`, `core/summary.py`, `core/history.py`,
   `mcp/`)
+- [changed functions and classes](#changed-functions-and-classes) (`analysis/`,
+  `collectors/patches.py`, `core/changes.py`)
 - [release notes](#release-notes) (`analysis/messages.py`, `core/release*.py`,
   `reports/release.py`, `cli/release.py`)
 
@@ -97,7 +99,7 @@ one transaction. A crash before that last step repeats the same commits next tim
 | `reports/snapshot.py` | The Markdown and JSON report |
 | `reports/persist.py` | The lock, crash-safe files, and recovery |
 
-**File contents.** git compares contents to count lines and detect renames. ChangePulse
+**File contents.** git compares contents to count lines and detect renames. For reports, ChangePulse
 receives only names, status and counts, and stores nothing else
 (`test_source_content_is_never_stored`).
 
@@ -159,6 +161,43 @@ everything, and `commits_omitted` and `files_omitted` say what was left out.
 - `--author` matches whole words of a name, or a full email. Two people with the same name are
   not told apart.
 - The MCP package brings web server and cryptography libraries that ChangePulse does not use.
+
+## Changed functions and classes
+
+`changepulse changes` is the only command that reads source code. It stores nothing.
+
+```
+git diff-tree -p ─► changed lines ─┐
+git cat-file ─► both versions ─► parser process ─► symbols ─► compare ─► names, line numbers
+```
+
+| Module | Does |
+|---|---|
+| `analysis/languages.py` | The file names that may be read, and those that never are |
+| `collectors/patches.py` | Changed lines (as positions only) and file contents |
+| `analysis/worker.py`, `parsing.py` | The separate parser process, and what happens when it fails |
+| `analysis/syntax.py` | Finds symbols with Tree-sitter. A new language is added here. |
+| `analysis/symbols.py` | Compares two versions by name, kind and a checksum of the text |
+| `core/changes.py` | Joins the evidence and records what is missing |
+
+**What holds, and the tests that check it**
+
+| Guarantee | Tests |
+|---|---|
+| Source code is read only with its own permission, which metadata access does not include | `test_source_code_needs_its_own_permission`, `test_source_code_is_a_separate_permission` |
+| git is asked only for a fixed list of source file names, so it never returns `.env` or a key | `test_private_and_other_files_are_never_requested`, `test_unlisted_commands_are_refused_before_git_starts` |
+| No configured program runs while code is read, and the repository does not change | `test_reading_source_code_runs_no_program_and_changes_nothing` |
+| Attributes, settings, file names and file contents cannot hide or fake a change | `test_a_repository_cannot_hide_or_fake_changes` |
+| A file that crashes or hangs the parser affects only itself | `test_a_bad_file_does_not_affect_the_others` |
+| Source text never appears in the output | `test_no_source_text_or_secret_is_shown` |
+
+**The parser process.** Tree-sitter is C code reading untrusted files. It runs in its own process with an
+empty environment, at most 1 GB of memory, 30 seconds for each batch, and no way to write a file. This
+limits what a crash can do. It is not a sandbox: code that took over the parser would have the user's
+rights. The limits exist only on Linux and macOS.
+
+**File names.** A source file can hold a secret under any name. The list of names that are never opened
+is a precaution. What protects other files is that only names, kinds and line numbers leave the parser.
 
 ## Release notes
 

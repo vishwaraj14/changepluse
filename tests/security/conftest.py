@@ -43,11 +43,12 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
                              ids=[b.label for b in _BINS], scope="session")  # fmt: skip
 
 
-def allow(paths: Paths, root: Path) -> None:
-    """Grant repository access the way `changepulse init` will."""
+def allow(paths: Paths, root: Path, *, code: bool = False) -> None:
+    """Grant repository access the way `changepulse init` will, or `init --code`."""
     paths.config_dir.mkdir(parents=True, exist_ok=True)
     paths.permissions_file.write_text(
         f"version = 1\n[repositories.'{os.path.realpath(root)}']\nhistory = true\n"
+        + ("code = true\n" if code else "")
     )
     paths.permissions_file.chmod(0o600)
 

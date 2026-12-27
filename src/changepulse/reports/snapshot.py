@@ -112,7 +112,7 @@ def _when(stamp: GitTimestamp) -> dict[str, str]:
     return {"utc": format_utc(stamp.utc), "recorded_offset": offset_text(stamp.offset_minutes)}
 
 
-def _file_json(change: FileChange) -> dict[str, object]:
+def file_json(change: FileChange) -> dict[str, object]:
     return {
         "path": change.path_display,
         "old_path": change.old_path_bytes.decode("utf-8", "backslashreplace")
@@ -166,7 +166,7 @@ def as_dict(snapshot: Snapshot) -> dict[str, object]:
                 "arrived_late": c.sha in snapshot.late,
                 "clock_skew": list(snapshot.clock_skew.get(c.sha, ())),
                 "incomplete": [reason.value for reason in c.incomplete],
-                "files": [_file_json(f) for f in files.get(c.sha, [])],
+                "files": [file_json(f) for f in files.get(c.sha, [])],
             }
             for c in snapshot.commits
         ],
@@ -210,7 +210,7 @@ def _local(stamp: GitTimestamp, zone: ZoneInfo) -> str:
         return stamp.utc.replace(tzinfo=timezone(timedelta(0))).isoformat()
 
 
-def _file_line(change: FileChange) -> str:
+def file_line(change: FileChange) -> str:
     name = escape(change.path_display)
     if change.old_path_bytes is not None:
         old = change.old_path_bytes.decode("utf-8", "backslashreplace")
@@ -245,7 +245,7 @@ def commit_lines(snapshot: Snapshot, commit: Commit, files: Sequence[FileChange]
     if snapshot.clock_skew.get(commit.sha):
         facts.append("dates look inconsistent")
     lines = [f"- **{escape(commit.subject) or '(no commit message)'}**", f"  {' · '.join(facts)}"]
-    lines += [_file_line(f) for f in files[:_FILES_SHOWN]]
+    lines += [file_line(f) for f in files[:_FILES_SHOWN]]
     if len(files) > _FILES_SHOWN:
         lines.append(f"    - and {len(files) - _FILES_SHOWN} more, listed in report.json")
     return lines

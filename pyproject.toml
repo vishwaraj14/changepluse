@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "changepulse-dev"
-version = "0.1.0"
+version = "0.2.0.dev0"
 description = "Daily summaries, standup updates and release notes from your local Git history."
 dynamic = ["readme"]
 requires-python = ">=3.11"
@@ -43,7 +43,14 @@ Changelog = "https://github.com/vishwaraj14/changepluse/blob/main/CHANGELOG.md"
 changepulse = "changepulse.cli.main:main"
 
 [project.optional-dependencies]
+code-intelligence = [         # finds changed functions and classes; everything else works without
+    "tree-sitter>=0.25,<0.28",
+    "tree-sitter-python>=0.25,<0.26",
+    "tree-sitter-javascript>=0.25,<0.26",
+    "tree-sitter-typescript>=0.23.2,<0.24",
+]
 dev = [
+    "changepulse-dev[code-intelligence]",
     "pytest>=8.0",
     "pytest-cov>=5.0",
     "ruff>=0.6",

@@ -7,6 +7,10 @@ canonical path::
 
     [repositories."/home/me/project"]
     history = true
+    code = true
+
+``history`` allows commits, messages, names and counts. ``code`` also allows reading source files,
+is never implied by ``history``, and means nothing without it.
 
 Only ``changepulse init`` writes this file. Anything missing means "not granted";
 anything malformed is an error, never a grant.
@@ -61,6 +65,8 @@ def _read_repositories(permissions_file: Path) -> dict[str, Any]:
 def _granted(permissions_file: Path, entry: object) -> bool:
     if not isinstance(entry, dict) or not isinstance(entry.get("history"), bool):
         raise ConfigError(f"{permissions_file}: each repository needs history = true or false")
+    if not isinstance(entry.get("code", False), bool):
+        raise ConfigError(f"{permissions_file}: code must be true or false")
     return bool(entry["history"])
 
 
@@ -68,6 +74,12 @@ def history_access_granted(permissions_file: Path, canonical_root: Path) -> bool
     """Whether the user has allowed ChangePulse to read this repository's history."""
     entry = _read_repositories(permissions_file).get(str(canonical_root))
     return entry is not None and _granted(permissions_file, entry)
+
+
+def code_access_granted(permissions_file: Path, canonical_root: Path) -> bool:
+    """Whether the user has also allowed ChangePulse to read this repository's source code."""
+    entry = _read_repositories(permissions_file).get(str(canonical_root))
+    return entry is not None and _granted(permissions_file, entry) and entry.get("code") is True
 
 
 def granted_repositories(permissions_file: Path) -> list[Path]:
@@ -79,24 +91,46 @@ def granted_repositories(permissions_file: Path) -> list[Path]:
 def set_history_access(permissions_file: Path, canonical_root: Path, *, allowed: bool) -> bool:
     """Record the user's decision. Returns whether anything changed.
 
-    The caller holds the permissions lock and has made the config folder private.
+    Withdrawing history access withdraws source code access too. The caller holds the
+    permissions lock and has made the config folder private.
     """
+    return _change(permissions_file, canonical_root, history=allowed, code=None)
+
+
+def set_code_access(permissions_file: Path, canonical_root: Path, *, allowed: bool) -> bool:
+    """The same for source code. It can only be given where history access is."""
+    return _change(permissions_file, canonical_root, history=None, code=allowed)
+
+
+def _change(
+    permissions_file: Path, canonical_root: Path, *, history: bool | None, code: bool | None
+) -> bool:
+    """``None`` leaves a permission as it is."""
     root = str(canonical_root)
     if not root.isprintable():
         raise ConfigError("access cannot be recorded for a path with unprintable characters")
     entries = _read_repositories(permissions_file)
-    access = {name: _granted(permissions_file, entry) for name, entry in entries.items()}
-    if any(set(entry) != {"history"} for entry in entries.values()):
+    access = {
+        name: (granted := _granted(permissions_file, entry), granted and entry.get("code", False))
+        for name, entry in entries.items()
+    }
+    if any(set(entry) - {"history", "code"} for entry in entries.values()):
         raise ConfigError(
             f"{permissions_file} holds settings this version does not know, so it was not changed"
         )
-    if access.get(root, False) == allowed:
+    before = access.get(root, (False, False))
+    may_read = before[0] if history is None else history
+    if code and not may_read:
+        raise ConfigError("source code access needs history access first")
+    after = (may_read, may_read and (before[1] if code is None else code))
+    if after == before:
         return False
-    access[root] = allowed
+    access[root] = after
     text = f"version = {_VERSION}\n" + "".join(
         # A JSON string without control characters is also a TOML basic string.
-        f"\n[repositories.{json.dumps(name, ensure_ascii=False)}]\nhistory = {str(on).lower()}\n"
-        for name, on in sorted(access.items())
+        f"\n[repositories.{json.dumps(name, ensure_ascii=False)}]\nhistory = true\n"
+        + ("code = true\n" if source else "")
+        for name, (on, source) in sorted(access.items())
         if on
     )
     write_private(permissions_file, text)

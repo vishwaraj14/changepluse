@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from changepulse.analysis.languages import CODE_PATHS
 from changepulse.collectors.git import (
     LOG_FORMAT,
     REF_FORMAT,
@@ -17,6 +18,7 @@ from changepulse.collectors.git import (
     _environment,
     open_repository,
 )
+from changepulse.collectors.patches import PATCH
 from changepulse.config.paths import Paths
 from changepulse.models import (
     GitCommandRefusedError,
@@ -116,6 +118,17 @@ REFUSED: list[tuple[str, tuple[str, ...], list[str] | None]] = [
     ("log", LOG, None), ("log", LOG, ["--all"]), ("log", LOG, [A, "--output=/tmp/x"]),
     ("log", LOG, [A + "\n--all"]), ("log", LOG, [A[:12]]), ("log", LOG, [A, A]),
     ("cat-file", ("-t", A), [A]),
+    # source code: any file outside the fixed list of source file names
+    ("diff-tree", (*PATCH, "--stdin"), [A]), ("diff-tree", (*PATCH, A, B), None),
+    ("diff-tree", (*PATCH, "--stdin", "--"), [A]),
+    ("diff-tree", (*PATCH, "--stdin", "--", ".env"), [A]),
+    ("diff-tree", (*PATCH, "--stdin", "--", *CODE_PATHS[1:]), [A]),
+    ("diff-tree", (*PATCH, "--stdin", "--", *CODE_PATHS, ":(glob)**"), [A]),
+    ("diff-tree", (*PATCH, "--stdin", "--", ":(glob)**", *CODE_PATHS), [A]),
+    ("diff-tree", (*NUMSTAT, "--stdin", "-p"), [A]),
+    ("diff-tree", (*(o for o in PATCH if o != "--no-ext-diff"), "--stdin", "--", *CODE_PATHS), [A]),
+    ("cat-file", ("--batch",), None), ("cat-file", ("--batch",), ["HEAD:.env"]),
+    ("cat-file", ("--batch", "--textconv"), [A]), ("cat-file", ("-p", A), None),
 ]  # fmt: skip
 
 

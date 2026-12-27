@@ -26,6 +26,12 @@ What ChangePulse cannot do, and what its reports do not prove.
 - **Dates can be set by anyone.** They do not prove when work was done.
 - **Line counts do not measure effort or quality.** Do not use them to compare people.
 
+## Changed functions and classes
+
+- Only Python, JavaScript and TypeScript, and only where the code changed, not what the change means.
+- A file the parser does not fully understand is marked, and its list may have gaps.
+- More in [Changed functions and classes](code-changes.md#what-it-does-not-tell-you).
+
 ## Release notes
 
 - You choose the range with `--base` and `--head`. ChangePulse does not find the previous version.

@@ -185,6 +185,12 @@ class SetupRequiredError(ChangePulseError):
     code = "setup_required"
 
 
+class CodeAccessRequiredError(ChangePulseError):
+    """Reading source code has not been allowed. Metadata access alone is not enough."""
+
+    code = "code_access_required"
+
+
 # ---------------------------------------------------------------------------
 # Enumerations
 # ---------------------------------------------------------------------------

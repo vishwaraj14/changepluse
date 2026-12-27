@@ -46,6 +46,12 @@ jobs:
       - run: git --version
       - run: uv sync --extra dev
       - run: uv run --no-sync pytest
+      - name: Without the optional parsers
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/without-parsers
+        run: |
+          uv sync --extra dev --no-install-package tree-sitter
+          uv run --no-sync pytest -q
 
   install:
     # The steps of the installation guide, then a first report on the demo project.
@@ -67,4 +73,6 @@ jobs:
           changepulse init --yes --author "Maya Rao"
           changepulse daily
           changepulse standup --author me
+          changepulse init --yes --code
+          changepulse changes --last 3
           changepulse release --base v1.0 --head v1.1 --audience customer

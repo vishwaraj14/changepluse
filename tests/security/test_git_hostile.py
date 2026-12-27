@@ -14,10 +14,12 @@ from pathlib import Path
 
 import pytest
 
+from changepulse.analysis.languages import CODE_PATHS
 from changepulse.collectors.git import LOG_FORMAT, REF_FORMAT, GitRepository
+from changepulse.collectors.patches import PATCH
 from changepulse.models import GitError, MissingObjectError
 from tests.compat.harness import Listener, write_canary
-from tests.security.conftest import Lab, Snapshot
+from tests.security.conftest import Lab, Snapshot, allow
 
 LOG = ("--no-walk=unsorted", "--stdin", "-z", "--no-mailmap", "--no-color",
        f"--format={LOG_FORMAT}")  # fmt: skip
@@ -329,3 +331,30 @@ def test_path_with_colon_and_spaces(lab: Lab) -> None:
     repo = lab.tmp / "a:b c"
     lab.repo().rename(repo)
     assert len(read_everything(lab.open(repo))["rev-list"].split()) == 3
+
+
+def test_reading_source_code_runs_no_program_and_changes_nothing(
+    lab: Lab, snapshot: Snapshot
+) -> None:
+    repo = lab.repo()
+    for text in ("def f(): pass\n", "def f(): return 1\n"):
+        (repo / "a.py").write_text(text)
+        lab.plain(repo, "add", ".")
+        lab.plain(repo, "commit", "-q", "-m", "code")
+    tip, parent = lab.shas(repo)[:2]
+    blob = lab.plain(repo, "rev-parse", "HEAD:a.py").stdout.decode().strip()
+    markers, _ = _plant_programs(lab, repo)
+    (repo / ".git/info/attributes").write_text("*.py diff=conv filter=f\n")
+    allow(lab.paths, repo, code=True)
+    opened = lab.open(repo, granted=False)
+    before = snapshot(repo)
+    for patch in (opened.run("diff-tree", "--stdin", *PATCH, "--", *CODE_PATHS, shas=[tip]),
+                  opened.run("diff-tree", *PATCH, parent, tip, "--", *CODE_PATHS)):  # fmt: skip
+        assert b"+def f(): return 1\n" in patch.stdout
+        assert not patch.reported_problem
+    assert opened.run("cat-file", "--batch", shas=[blob]).stdout.endswith(b"def f(): return 1\n\n")
+    assert list(markers.iterdir()) == []
+    assert snapshot(repo) == before
+    lab.plain(repo, "log", "-p", "-1", "--textconv", check=False)
+    lab.plain(repo, "-c", "diff.external=", "log", "-p", "-1", "--textconv", check=False)
+    assert (markers / "textconv").exists(), "control: ordinary git must run the program"

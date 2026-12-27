@@ -223,7 +223,7 @@ def test_incomplete_evidence_is_shown_and_later_completed(lab: Lab, daily: Daily
     assert "at least" in text
     assert not json.loads((first.folder / "report.json").read_text())["totals"]["complete"]
     store = daily.store()
-    seen = store._read("SELECT first_seen_at, incomplete FROM commits")
+    seen = store.read("SELECT first_seen_at, incomplete FROM commits")
     assert {row["incomplete"] for row in seen} == {'["line_counts_missing"]'}
     store.close()
 
@@ -234,8 +234,8 @@ def test_incomplete_evidence_is_shown_and_later_completed(lab: Lab, daily: Daily
     daily.at = START + timedelta(days=1)
     daily.run(clone, mode=ReportMode.ACTIVITY, day=date(2026, 12, 1))
     store = daily.store()
-    after = store._read("SELECT first_seen_at, incomplete FROM commits")
-    files = store._read("SELECT stats_reliable, insertions FROM file_changes")
+    after = store.read("SELECT first_seen_at, incomplete FROM commits")
+    files = store.read("SELECT stats_reliable, insertions FROM file_changes")
     store.close()
     assert {row["incomplete"] for row in after} == {"[]"}
     assert [r["first_seen_at"] for r in after] == [r["first_seen_at"] for r in seen]
@@ -258,8 +258,8 @@ def test_complete_evidence_is_never_replaced_by_incomplete(lab: Lab, daily: Dail
     assert any(c.incomplete for c in again.snapshot.commits)
     assert daily.counts() == counts
     store = daily.store()
-    assert not store._read("SELECT 1 FROM file_changes WHERE stats_reliable = 0")
-    assert not store._read("SELECT 1 FROM commits WHERE incomplete <> '[]'")
+    assert not store.read("SELECT 1 FROM file_changes WHERE stats_reliable = 0")
+    assert not store.read("SELECT 1 FROM commits WHERE incomplete <> '[]'")
     store.close()
 
 

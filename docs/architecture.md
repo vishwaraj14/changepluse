@@ -15,6 +15,8 @@ This file covers:
   `mcp/`)
 - [changed functions and classes](#changed-functions-and-classes) (`analysis/`,
   `collectors/patches.py`, `core/changes.py`)
+- [the repository index](#the-repository-index) (`core/indexing.py`, `storage/index.py`,
+  `analysis/graph.py`) and [backups](#backups-and-upgrades) (`storage/backup.py`)
 - [release notes](#release-notes) (`analysis/messages.py`, `core/release*.py`,
   `reports/release.py`, `cli/release.py`)
 
@@ -185,8 +187,8 @@ because uv refuses to install a tool whose command another tool already has.
 
 ## Changed functions and classes
 
-`changeplus changes` and `changeplus activity` are the only commands that read source code. They
-store nothing.
+`changeplus changes`, `changeplus activity` and `changeplus index` are the only commands that read source
+code. The first two store nothing. The index stores names and line numbers.
 
 ```
 git diff-tree -p ─► changed lines ─┐
@@ -250,6 +252,88 @@ between them are connected. The limits are constants in `grouping.py`, chosen by
   grouped.
 - The last 200 commits of [Zod](https://github.com/colinhacks/zod), which has no merge commits, gave
   31 groups. They were read less closely.
+
+## The repository index
+
+`changeplus index` stores what `changes --tests` and `activity` find, for every commit of a branch.
+
+```
+git rev-list --parents ─► branch order ─► common start with what is stored
+                                                   │
+       100 new commits at a time ─► analyze, tests, reasons, groups ─► one transaction ─► next 100
+```
+
+**Tables.** All start with `index_` and are defined, with comments, in
+`storage/migrations/003_index.sql`. They do not refer to the tables of the reports, nor those to them, so
+the index can be deleted and made again without any effect on a report.
+
+| Table | One row for |
+|---|---|
+| `index_repositories` | An object store, by its path. Linked worktrees share one. |
+| `index_worktrees` | A folder that was indexed, and what it had checked out |
+| `index_refs` | A branch, or `HEAD@<sha>` for a worktree without one |
+| `index_ref_commits` | A commit's position on a branch |
+| `index_commits`, `index_files`, `index_symbols`, `index_tests` | A commit and what it changed. The same for every branch. |
+| `index_reasons` | Why two commits of a branch belong together |
+| `index_groups`, `index_group_commits` | A group on a branch |
+| `index_text` | The search table (FTS5, three letters at a time). It holds no copy of the text. |
+
+**Order.** Git does not promise that old commits keep their places when a branch grows. The order of
+`branch_order` does: what a merge brought in stands directly before the merge. Commits after the common
+start are removed and added again.
+
+**Steps.** Groups depend on what is rare among the commits that are looked at. So a commit is always compared
+within the same window: its step of 100 commits, and the 100 before that. If a step was not full, its
+reasons are found again when commits are added. The result does not depend on how often the index was
+updated.
+
+**What holds, and the tests in `tests/integration/test_index.py` that check it**
+
+| Guarantee | Tests |
+|---|---|
+| An index that grew holds the same as a new one, in every table | `test_growing_gives_the_same_as_a_new_index`, `test_merges`, `test_changed_branches` |
+| Only new commits are read, and none is stored twice | `test_only_new_commits_are_read`, `test_nothing_is_stored_twice` |
+| After an interruption or SIGKILL, what is finished can be used, and the next run continues | `test_an_interrupted_index_continues`, `test_a_killed_index_continues`, `test_an_interrupted_change_of_history` |
+| Repositories, clones, branches and worktrees are kept apart | `test_several_repositories`, `test_worktrees_share_commits_but_not_branches`, `test_another_repository_at_the_same_place` |
+| Reports, checkpoints and the old search are not affected | `test_reports_are_not_affected`, `test_the_commands` |
+| Source text is not stored, and the repository does not change | `test_no_source_text_is_stored`, `test_a_new_index` |
+| Names from source code are read and shown only with permission | `test_source_code_is_read_only_with_permission` |
+
+**Without FTS5.** Some builds of SQLite lack it. Search then looks at every row, with the same results
+for ordinary text. The search table is not part of the migrations, because one that failed would lock
+users out of their reports.
+
+### Speed
+
+Measured in December 2026 with `benchmarks/index.py`, on a laptop with an Intel Core i5-1235U. Refreshes
+and searches are the median of five.
+
+| | [Click](https://github.com/pallets/click), 3,460 commits | [Zod](https://github.com/colinhacks/zod), 260 commits (a shallow clone) |
+|---|---|---|
+| First index, with source code | 120.6 s | 53.0 s |
+| First index, without source code | 7.2 s | 0.5 s |
+| Nothing new | 0.10 s | 0.03 s |
+| Few new commits | 10: 2.1 s | 1: 2.9 s, 10: 5.8 s |
+| More new commits | 53: 9.5 s, 414: 30.6 s | 100: 25.7 s |
+| Search | 33 to 42 ms | 13 to 15 ms |
+| Database | 12.0 MB | 2.0 MB |
+
+Most of the time goes into parsing test files, to find related tests. The test files are parsed anew at
+each refresh, which is why even one commit takes a few seconds.
+
+## Backups and upgrades
+
+`storage/backup.py` uses SQLite's backup function, so that a copy includes what is still in the `-wal` file.
+A copy is written as `.partial`, checked with `PRAGMA integrity_check`, and then renamed.
+
+- **Upgrade.** A database that has content is copied before the first migration. Without a copy there is
+  no upgrade. Each migration is one transaction, with its version number, so an interruption leaves the
+  old schema. If it fails, the copy is removed again, as nothing changed.
+- **Restore.** The backup is written into the present database through SQLite, not over its file. An old
+  `-wal` file can therefore not be mixed in, and other programs that have the database open see either the
+  old or the new content. The present database is copied first.
+
+Tests: `tests/unit/test_backup.py`, including an upgrade that is killed halfway and four at the same time.
 
 ## Release notes
 

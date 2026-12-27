@@ -1,11 +1,13 @@
 """Optional local history in one SQLite file, and the no-history store.
 
-All SQL lives in this module. Design points:
+The SQL for reports and checkpoints is here, that of the repository index in ``index.py``. Design
+points:
 
 * Python's built-in ``sqlite3``; no server. WAL journal, ``synchronous=FULL``,
   foreign keys on. Transactions are explicit (``BEGIN IMMEDIATE`` ... ``COMMIT``).
 * Numbered migrations in ``migrations/NNN_name.sql``, tracked with
-  ``PRAGMA user_version``. Each migration and its version bump commit together.
+  ``PRAGMA user_version``. Each migration and its version bump commit together. A database that
+  already has content is backed up first (``backup.py``).
 * Idempotency: commits are keyed by ``(repo_id, sha)`` and inserted with
   ``INSERT OR IGNORE``, so storing the same range again inserts nothing.
 * The checkpoint moves only inside :meth:`SQLiteStore.complete_run`, in the same
@@ -24,10 +26,10 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from importlib import resources
 from pathlib import Path
 from typing import Any, Protocol
@@ -49,6 +51,7 @@ from changeplus.models import (
     require_utc,
     validate_sha,
 )
+from changeplus.storage.backup import back_up
 from changeplus.storage.files import (
     append_private,
     ensure_private_dir,
@@ -218,8 +221,14 @@ def schema_version(conn: sqlite3.Connection) -> int:
     return int(conn.execute("PRAGMA user_version").fetchone()[0])
 
 
-def migrate(conn: sqlite3.Connection, migrations: Sequence[tuple[int, str]] | None = None) -> int:
-    """Bring the database up to the latest schema. Returns the resulting version."""
+def migrate(
+    conn: sqlite3.Connection, migrations: Sequence[tuple[int, str]] | None = None,
+    before: Callable[[int], None] | None = None,
+) -> int:  # fmt: skip
+    """Bring the database up to the latest schema. Returns the resulting version.
+
+    ``before`` is called with the present version if a database with content will be changed.
+    """
     steps = list(migrations) if migrations is not None else load_migrations()
     latest = steps[-1][0] if steps else 0
     current = schema_version(conn)
@@ -229,6 +238,8 @@ def migrate(conn: sqlite3.Connection, migrations: Sequence[tuple[int, str]] | No
             f"ChangePlus supports ({latest})",
             hint="upgrade ChangePlus, or use --no-history",
         )
+    if before is not None and 0 < current < latest:
+        before(current)
     for version, sql in steps:
         if version <= current:
             continue
@@ -238,9 +249,29 @@ def migrate(conn: sqlite3.Connection, migrations: Sequence[tuple[int, str]] | No
                 f"BEGIN IMMEDIATE;\n{sql}\nPRAGMA user_version = {version};\nCOMMIT;"
             )
         except sqlite3.Error as exc:
-            _rollback_after(conn, exc)
+            if _rollback_after(conn, exc) and schema_version(conn) >= version:
+                continue  # another program did it in the meantime
             raise StorageError(f"migration {version:03d} failed: {exc}") from exc
     return schema_version(conn)
+
+
+def _upgrade(conn: sqlite3.Connection, path: Path) -> None:
+    """``migrate``, with a backup first if there is something to lose."""
+    made: list[Path] = []
+    old = schema_version(conn)
+    try:
+        new = migrate(conn, before=lambda v: made.append(back_up(conn, path, f"schema{v}-")))
+    except StorageError:
+        for backup in made:  # the database is as it was, and every new attempt makes another
+            backup.unlink(missing_ok=True)
+        raise
+    if made:
+        details = {"from": old, "to": new, "backup": made[0].name}
+        conn.execute(
+            "INSERT INTO audit (at, actor, action, target, details) VALUES (?, ?, ?, ?, ?)",
+            (format_utc(datetime.now(UTC)), "changeplus", "upgrade_database", path.name,
+             json.dumps(details, sort_keys=True)),
+        )  # fmt: skip
 
 
 # ---------------------------------------------------------------------------
@@ -248,7 +279,7 @@ def migrate(conn: sqlite3.Connection, migrations: Sequence[tuple[int, str]] | No
 # ---------------------------------------------------------------------------
 
 
-def _like(text: str) -> str:
+def like_literal(text: str) -> str:
     """Match ``text`` literally in ``LIKE ... ESCAPE '!'``."""
     return text.replace("!", "!!").replace("%", "!%").replace("_", "!_")
 
@@ -316,7 +347,7 @@ class SQLiteStore:
             conn.execute("PRAGMA journal_mode = WAL")
             conn.execute("PRAGMA synchronous = FULL")
             conn.execute("PRAGMA foreign_keys = ON")
-            migrate(conn)
+            _upgrade(conn, path)
             secure_database_files(path, identity)
         except StorageError:
             conn.close()
@@ -356,7 +387,7 @@ class SQLiteStore:
             self._unusable = f"{reason}; close also failed: {exc}"
 
     @contextmanager
-    def _transaction(self) -> Iterator[sqlite3.Connection]:
+    def transaction(self) -> Iterator[sqlite3.Connection]:
         self._check_usable()
         try:
             self._conn.execute("BEGIN IMMEDIATE")
@@ -378,19 +409,33 @@ class SQLiteStore:
                     self._abandon(f"rollback failed after a failed commit: {exc}")
                 raise StorageError(f"could not commit to the history database: {exc}") from exc
 
-    def _read(self, sql: str, params: tuple[Any, ...] = ()) -> list[sqlite3.Row]:
+    def read(self, sql: str, params: tuple[Any, ...] = ()) -> list[sqlite3.Row]:
         self._check_usable()
         try:
             return self._conn.execute(sql, params).fetchall()
         except sqlite3.Error as exc:
             raise StorageError(f"cannot read the history database: {exc}", hint=_OPEN_HINT) from exc
 
+    def execute(self, sql: str, params: Sequence[object] = ()) -> sqlite3.Cursor:
+        """One statement that writes. Only for use inside ``transaction``."""
+        assert self._conn.in_transaction  # noqa: S101 - a mistake in ChangePlus, not a user error
+        return self._conn.execute(sql, tuple(params))
+
+    def execute_all(self, sql: str, rows: Iterable[Sequence[object]]) -> None:
+        assert self._conn.in_transaction  # noqa: S101
+        self._conn.executemany(sql, rows)
+
+    @staticmethod
+    def is_sha(text: str) -> bool:
+        """Whether it may be the start of a SHA. A short word such as "add" is not taken for one."""
+        return _SHA_PREFIX.fullmatch(text) is not None
+
     # -- repositories -----------------------------------------------------
 
     def ensure_repository(
         self, root_path: str, display_name: str, object_format: str, now: datetime
     ) -> int:
-        with self._transaction() as db:
+        with self.transaction() as db:
             db.execute(
                 "INSERT OR IGNORE INTO repositories"
                 " (root_path, display_name, object_format, created_at) VALUES (?, ?, ?, ?)",
@@ -402,18 +447,18 @@ class SQLiteStore:
         return int(row["id"])
 
     def find_repository(self, root_path: str) -> int | None:
-        rows = self._read("SELECT id FROM repositories WHERE root_path = ?", (root_path,))
+        rows = self.read("SELECT id FROM repositories WHERE root_path = ?", (root_path,))
         return int(rows[0]["id"]) if rows else None
 
     # -- stored commits -------------------------------------------------------
 
     def count_commits(self, repo_id: int) -> int:
-        rows = self._read("SELECT COUNT(*) AS n FROM commits WHERE repo_id = ?", (repo_id,))
+        rows = self.read("SELECT COUNT(*) AS n FROM commits WHERE repo_id = ?", (repo_id,))
         return int(rows[0]["n"])
 
     def search_commits(self, repo_id: int, query: CommitQuery) -> list[FoundCommit]:
         """Stored commits that contain ``query.text``, newest author date first."""
-        text = f"%{_like(query.text)}%"
+        text = f"%{like_literal(query.text)}%"
         # A short word such as "add" is also hex, so only longer text is tried as a SHA.
         sha = f"{query.text.lower()}%" if _SHA_PREFIX.fullmatch(query.text) else ""
         paths = (
@@ -430,7 +475,7 @@ class SQLiteStore:
                 where += f" AND author_date {compare} ?"
                 params.append(format_utc(bound))
         # Only fixed text goes into the statement; everything from the user is a parameter.
-        rows = self._read(
+        rows = self.read(
             "SELECT c.sha, subject, author_name, author_email, author_date,"  # noqa: S608
             " EXISTS (SELECT 1 FROM ref_commits r WHERE r.repo_id = c.repo_id AND r.sha = c.sha"
             " AND unreachable_since_run_id IS NULL) AS on_branch"
@@ -445,7 +490,7 @@ class SQLiteStore:
         return [
             FoundCommit(
                 row["sha"], row["subject"], row["author_name"], parse_utc(row["author_date"]),
-                tuple(p["path_display"] for p in self._read(
+                tuple(p["path_display"] for p in self.read(
                     paths.replace("c.repo_id", "?").replace("c.sha", "?"),
                     (repo_id, row["sha"], text))),
                 bool(row["on_branch"]),
@@ -457,7 +502,7 @@ class SQLiteStore:
 
     def begin_run(self, repo_id: int, run: NewRun) -> None:
         """Record the run as ``running`` in its own transaction."""
-        with self._transaction() as db:
+        with self.transaction() as db:
             db.execute(
                 "INSERT INTO runs (id, repo_id, kind, mode, report_date, timezone, from_sha,"
                 " to_sha, status, schema_version, evidence_level, started_at)"
@@ -481,7 +526,7 @@ class SQLiteStore:
         """Save records, reported markers, checkpoint and status, atomically."""
         first_seen = format_utc(result.collected_at)
         finished = format_utc(finished_at)
-        with self._transaction() as db:
+        with self.transaction() as db:
             row = db.execute("SELECT status, repo_id FROM runs WHERE id = ?", (run_id,)).fetchone()
             if row is None:
                 raise StorageError(f"run {run_id} does not exist")
@@ -622,12 +667,12 @@ class SQLiteStore:
         return True
 
     def run_warnings(self, run_id: str) -> list[CollectionWarning]:
-        rows = self._read("SELECT * FROM run_warnings WHERE run_id = ? ORDER BY seq", (run_id,))
+        rows = self.read("SELECT * FROM run_warnings WHERE run_id = ? ORDER BY seq", (run_id,))
         return [CollectionWarning(r["code"], r["message"], json.loads(r["details"])) for r in rows]
 
     def fail_run(self, run_id: str, error: str, finished_at: datetime) -> None:
         """Mark a running run failed. A completed run is never downgraded."""
-        with self._transaction() as db:
+        with self.transaction() as db:
             db.execute(
                 "UPDATE runs SET status = 'failed', error = ?, finished_at = ?"
                 " WHERE id = ? AND status = 'running'",
@@ -635,24 +680,24 @@ class SQLiteStore:
             )
 
     def mark_files_missing(self, run_id: str) -> None:
-        with self._transaction() as db:
+        with self.transaction() as db:
             db.execute(
                 "UPDATE runs SET status = 'files_missing' WHERE id = ? AND status = 'complete'",
                 (run_id,),
             )
 
     def get_run(self, run_id: str) -> Run | None:
-        rows = self._read("SELECT * FROM runs WHERE id = ?", (run_id,))
+        rows = self.read("SELECT * FROM runs WHERE id = ?", (run_id,))
         return _row_to_run(rows[0]) if rows else None
 
     def list_runs(self, repo_id: int) -> list[Run]:
-        rows = self._read(
+        rows = self.read(
             "SELECT * FROM runs WHERE repo_id = ? ORDER BY started_at, id", (repo_id,)
         )
         return [_row_to_run(r) for r in rows]
 
     def runs_with_status(self, repo_id: int, status: RunStatus) -> list[Run]:
-        rows = self._read(
+        rows = self.read(
             "SELECT * FROM runs WHERE repo_id = ? AND status = ? ORDER BY started_at, id",
             (repo_id, status.value),
         )
@@ -661,7 +706,7 @@ class SQLiteStore:
     # -- checkpoints and reported commits ------------------------------------
 
     def get_checkpoint(self, repo_id: int, ref_name: str) -> Checkpoint | None:
-        rows = self._read(
+        rows = self.read(
             "SELECT * FROM checkpoints WHERE repo_id = ? AND ref_name = ?", (repo_id, ref_name)
         )
         if not rows:
@@ -676,7 +721,7 @@ class SQLiteStore:
         )
 
     def reported_shas(self, repo_id: int, ref_name: str) -> frozenset[str]:
-        rows = self._read(
+        rows = self.read(
             "SELECT sha FROM ref_commits WHERE repo_id = ? AND ref_name = ?"
             " AND reported_run_id IS NOT NULL",
             (repo_id, ref_name),
@@ -687,14 +732,14 @@ class SQLiteStore:
         """Row count of one known table (used by tests)."""
         if table not in _TABLES:
             raise StorageError(f"unknown table {table!r}")
-        return int(self._read(f"SELECT count(*) FROM {table}")[0][0])  # noqa: S608
+        return int(self.read(f"SELECT count(*) FROM {table}")[0][0])  # noqa: S608
 
     # -- audit ---------------------------------------------------------------
 
     def record_audit(
         self, at: datetime, actor: str, action: str, target: str, details: Mapping[str, Any]
     ) -> None:
-        with self._transaction() as db:
+        with self.transaction() as db:
             db.execute(
                 "INSERT INTO audit (at, actor, action, target, details) VALUES (?, ?, ?, ?, ?)",
                 (format_utc(at), actor, action, target, json.dumps(dict(details), sort_keys=True)),

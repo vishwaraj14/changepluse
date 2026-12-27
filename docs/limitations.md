@@ -13,7 +13,8 @@ What ChangePlus cannot do, and what its reports do not prove.
 ## What reports cover
 
 - Only the checked-out branch, and only commits. Uncommitted work and other branches are missing.
-- `search` finds only commits that a daily report has stored.
+- `search` finds only commits that a daily report has stored. With `--indexed` it finds those of the last
+  `changeplus index`, which you run yourself.
 - `--author` compares names or a full email. Two people with the same name are not told apart.
 - Each branch has its own starting point, so a commit can be reported once per branch.
 - After a rebase, commits you already saw are listed again as new.
@@ -34,6 +35,15 @@ What ChangePlus cannot do, and what its reports do not prove.
 - Groups of commits are suggestions. In two public projects, a few groups held a commit that did not
   belong ([details](architecture.md#related-tests-and-groups)).
 - More in [Changed functions and classes](code-changes.md#what-it-does-not-tell-you).
+
+## The index
+
+- The first index of a long history takes minutes. Very large repositories, with more than about 10,000
+  commits, have not been tried.
+- A repository that is moved to another folder needs a new index. The old one stays until you delete the
+  database.
+- Search looks for text. It does not know that two words mean the same.
+- More in [The index](index-search.md).
 
 ## Release notes
 

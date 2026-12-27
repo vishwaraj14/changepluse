@@ -31,6 +31,7 @@ from changeplus.core.changes import ChangesRequest, analyze
 from changeplus.core.daily import DailyRequest, run_daily, utc_now
 from changeplus.core.dates import load_zone, parse_report_date
 from changeplus.core.history import list_reports, report_by_id, reports_of_day, search
+from changeplus.core.indexing import delete_index, index_state, refresh_index, search_index
 from changeplus.core.migrate import Migration, has_data, has_settings, old_paths, read_record
 from changeplus.core.migrate import migrate as bring_over
 from changeplus.core.related import analyze_with_tests
@@ -40,8 +41,11 @@ from changeplus.core.summary import SummaryRequest, standup, summarize
 from changeplus.models import ChangePlusError, ConfigError, ReportMode
 from changeplus.reports import activity, groups, snapshot
 from changeplus.reports import changes as code_changes
+from changeplus.reports import index as index_view
 from changeplus.reports.persist import to_json
 from changeplus.security.redact import safe_diagnostic, visible
+from changeplus.storage.backup import back_up_file, backup_version, list_backups, restore
+from changeplus.storage.db import load_migrations
 
 app = typer.Typer(
     add_completion=False,
@@ -50,6 +54,12 @@ app = typer.Typer(
     help="Summaries, standups and release notes from your git history. Reports are made on this "
     "computer, and your repositories are only read.",
 )
+
+
+class SearchIn(StrEnum):
+    MESSAGE = "message"
+    FILES = "files"
+    SYMBOLS = "symbols"
 
 
 class Format(StrEnum):
@@ -235,7 +245,7 @@ def init(
                            "functions and classes. With --revoke: withdraw only that.")
     ] = False,
     revoke: Annotated[
-        bool, typer.Option("--revoke", help="Withdraw access. Stored reports are kept.")
+        bool, typer.Option("--revoke", help="Withdraw access. Reports and index are kept.")
     ] = False,
     show: Annotated[bool, typer.Option("--list", help="List the allowed repositories.")] = False,
 ) -> None:
@@ -498,12 +508,35 @@ def search_command(
     until: Annotated[str | None, typer.Option("--until", help="To YYYY-MM-DD, included.")] = None,
     author: Author = None,
     limit: Annotated[int, typer.Option("--limit", min=1, max=1000)] = 20,
+    indexed: Annotated[
+        bool, typer.Option("--indexed", help="Search the index of the checked-out branch, made "
+                           "with changeplus index. Finds functions and classes too. Every word "
+                           "must match.")
+    ] = False,
+    where: Annotated[
+        SearchIn | None, typer.Option("--in", help="With --indexed: search only here.")
+    ] = None,
+    every_branch: Annotated[
+        bool, typer.Option("--all-branches", help="With --indexed: every indexed branch.")
+    ] = False,
     output: Output = Format.MARKDOWN,
-) -> None:
-    """Search the commits that daily reports have stored."""
+) -> None:  # fmt: skip
+    """Search the commits that daily reports have stored, or those in the index."""
     with _errors():
         paths = _paths()
         settings, first, final = _settings(paths), _day(since), _day(until)
+        if indexed:
+            _for_each(
+                _repositories(paths, repo, everything),
+                lambda root: search_index(
+                    root, text, where=where, every_branch=every_branch, author=author, since=first,
+                    until=final, limit=limit, paths=paths, settings=settings,
+                ),
+                output=output, markdown=index_view.search_markdown, data=index_view.search_dict,
+            )  # fmt: skip
+            return
+        if where is not None or every_branch:
+            raise ConfigError("--in and --all-branches need --indexed")
         _for_each(
             _repositories(paths, repo, everything),
             lambda root: search(root, text, author=author, since=first, until=final, limit=limit,
@@ -511,6 +544,102 @@ def search_command(
             output=output, markdown=activity.search_markdown,
             data=activity.search_dict,
         )  # fmt: skip
+
+
+def _progress(branch: str, done: int, total: int) -> None:
+    # Only for a person: a log file does not need hundreds of lines.
+    if sys.stderr.isatty() and (done < total or total > 1000):
+        typer.echo(f"{visible(branch)}: {done} of {total} commits", err=True)
+
+
+@app.command("index")
+def index_command(
+    repo: Repo = None,
+    everything: Everything = False,
+    every_branch: Annotated[
+        bool, typer.Option("--all-branches", help="Every local branch, not only the checked-out "
+                           "one.")
+    ] = False,
+    rebuild: Annotated[
+        bool, typer.Option("--rebuild", help="Delete the index and make it again. Reports are not "
+                           "affected.")
+    ] = False,
+    status: Annotated[
+        bool, typer.Option("--status", help="Only show what is in the index.")
+    ] = False,
+    delete: Annotated[
+        bool, typer.Option("--delete", help="Remove the repository from the index. Reports are "
+                           "kept.")
+    ] = False,
+    output: Output = Format.MARKDOWN,
+) -> None:  # fmt: skip
+    """Store what every commit changed, so that it can be searched. Reads only new commits."""
+    with _errors():
+        paths = _paths()
+        settings = _settings(paths)
+        if sum((every_branch or rebuild, status, delete)) > 1:
+            raise ConfigError("--status and --delete cannot be used with other index options")
+        repositories = _repositories(paths, repo, everything)
+        if delete:
+            _for_each(
+                repositories, lambda root: delete_index(root, paths=paths, settings=settings),
+                output=output, markdown=lambda name: f"Removed from the index: {visible(name)}\n",
+                data=lambda name: {"kind": "index_deleted", "repository": name},
+            )  # fmt: skip
+        elif status:
+            _for_each(
+                repositories, lambda root: index_state(root, paths=paths, settings=settings),
+                output=output, markdown=index_view.state_markdown, data=index_view.state_dict,
+            )  # fmt: skip
+        else:
+            _for_each(
+                repositories,
+                lambda root: refresh_index(root, every_branch=every_branch, rebuild=rebuild,
+                                           paths=paths, settings=settings, progress=_progress),
+                output=output, markdown=index_view.change_markdown, data=index_view.change_dict,
+            )  # fmt: skip
+
+
+@app.command()
+def backup(
+    show: Annotated[bool, typer.Option("--list", help="List the backups.")] = False,
+    put_back: Annotated[
+        str | None, typer.Option("--restore", metavar="NAME", help="Replace the database with this "
+                                 "backup. The present one is backed up first.")
+    ] = None,
+    yes: Annotated[bool, typer.Option("--yes", "-y", help="Restore without asking.")] = False,
+) -> None:  # fmt: skip
+    """Copy the database with history and index, list the copies, or put one back."""
+    with _errors():
+        paths = _paths()
+        database, supported = paths.database_file, len(load_migrations())
+        copies = {p.name: p for p in list_backups(database)}
+        if show and put_back is not None:
+            raise ConfigError("use --list or --restore, not both")
+        if show:
+            for name, file in copies.items():
+                typer.echo(f"{visible(name)}  {file.stat().st_size / 1_000_000:.1f} MB")
+            return
+        if put_back is None:
+            if not database.exists():
+                raise ConfigError("there is no database yet")
+            typer.echo(f"Saved: {back_up_file(database)}")
+            return
+        if put_back not in copies:
+            raise ConfigError("there is no backup with that name", hint="changeplus backup --list")
+        version = backup_version(copies[put_back], supported)
+        if not yes:
+            if not _someone_is_there():
+                raise ConfigError("nobody can answer here", hint="add --yes if you agree")
+            typer.confirm("Reports made after this backup will no longer be listed. Their files "
+                          "are kept, and the present database is backed up. Continue?", abort=True)
+        before = restore(copies[put_back], database, supported)
+        typer.echo(f"Restored: {visible(put_back)}")
+        if before is not None:
+            typer.echo(f"The database from before: {before}")
+        if version < supported:
+            typer.echo("This backup is from an older version of ChangePlus. The next command of "
+                       "this version will upgrade it again.")  # fmt: skip
 
 
 @app.command()

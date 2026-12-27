@@ -26,11 +26,16 @@ ChangePulse is now called **ChangePlus**. The commands, options, MCP tools and r
 - `changes --tests`: the test files that use what a commit changed, with the lines and the import that
   show it.
 - `activity`: commits grouped by what connects them, with the reason for every connection.
+- `index` and `search --indexed`: an index of a whole branch, with changed files, functions and classes,
+  related tests and groups. Later runs read only new commits. See [The index](docs/index-search.md).
+- `backup`: copies the database, lists the copies, or puts one back. A copy is also made automatically before
+  a new version changes the database.
 - `init --code`: a separate permission for reading source code. Repositories you allowed before keep
   their access to commits only.
 
 ### Good to know
 
+- The database gets new tables for the index the first time this version uses it. Reports are not changed.
 - If you go back to 0.1.0, it uses the old folders. What you did with ChangePlus is not in them.
 
 ## 0.1.0

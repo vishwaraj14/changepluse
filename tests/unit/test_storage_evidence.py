@@ -26,7 +26,7 @@ def test_upgrade_from_version_one(tmp_path: Path) -> None:
     path.chmod(0o600)
     store = SQLiteStore.open(path)
     try:
-        rows = store._read("SELECT sha, first_seen_at, incomplete FROM commits")
+        rows = store.read("SELECT sha, first_seen_at, incomplete FROM commits")
         assert [tuple(r) for r in rows] == [("a" * 40, "seen", "[]")]
         assert store.run_warnings("none") == []
     finally:

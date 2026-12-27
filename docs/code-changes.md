@@ -112,7 +112,8 @@ Dates, authors and shared folders are never a reason. Commits without a connecti
 own. The title of a group is what its commits have in common, not a description. Without permission to
 read source code, or without the parsers, groups come from messages, file names and merges only.
 
-At most 200 commits are grouped at a time. Nothing is saved.
+At most 200 commits are grouped at a time. Nothing is saved. To keep the results for a whole branch and
+search them, make an [index](index-search.md).
 
 ## What it does not tell you
 

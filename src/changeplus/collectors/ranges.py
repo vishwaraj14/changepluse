@@ -85,6 +85,26 @@ def _list(repo: GitRepository, *args: str) -> tuple[str, ...]:
     return tuple(out.decode("ascii", "replace").split())
 
 
+def branches(repo: GitRepository) -> dict[str, str]:
+    """Every local branch and its newest commit."""
+    return {name: sha for name, sha in _refs(repo) if name.startswith(_BRANCH)}
+
+
+def parents_of_all(repo: GitRepository, tip: str) -> dict[str, tuple[str, ...]]:
+    """Every commit up to ``tip`` with its parents. None at the cut of a shallow clone."""
+    lines = repo.run("rev-list", "--parents", tip).stdout.decode("ascii", "replace").splitlines()
+    return {sha: tuple(parents) for sha, *parents in map(str.split, lines)}
+
+
+def count_between(repo: GitRepository, start: str, end: str) -> int | None:
+    """How many commits ``end`` has that ``start`` does not. ``None`` if ``start`` is not in it."""
+    if not _exists(repo, start):
+        return None
+    if repo.run("merge-base", "--is-ancestor", start, end).exit_code != 0:
+        return None
+    return int(repo.run("rev-list", "--count", f"^{start}", end).stdout)
+
+
 def all_commits(repo: GitRepository, tip: str) -> tuple[str, ...]:
     return _list(repo, tip)
 

@@ -274,10 +274,22 @@ def test_without_a_database(folders: Folders) -> None:
     assert new.audit_log.read_text() == "{}\n"
 
 
-def test_the_schema_of_0_1_0_is_the_present_one(folders: Folders) -> None:
+def test_the_database_is_upgraded_after_the_copy(folders: Folders) -> None:
+    """The copy keeps the schema of 0.1.0. Opening it adds the tables of the index."""
+    old, new = folders
+    with closing(sqlite3.connect(old.data_dir / "changepulse.db", isolation_level=None)) as db:
+        for (name,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'"
+                                  " AND name LIKE 'index%' ORDER BY rowid DESC").fetchall():
+            db.execute(f"DROP TABLE {name}")
+        db.execute("PRAGMA user_version = 2")
     go(folders)
-    assert rows(folders[1].database_file, "PRAGMA user_version") == [(2,)]
-    SQLiteStore.open(folders[1].database_file).close()
+    assert rows(new.database_file, "PRAGMA user_version") == [(2,)]
+    before = rows(new.database_file, "SELECT * FROM runs")
+    SQLiteStore.open(new.database_file).close()
+    assert rows(new.database_file, "PRAGMA user_version") == [(3,)]
+    assert rows(new.database_file, "SELECT * FROM runs") == before
+    assert len(list((new.data_dir / "backups").glob("changeplus-schema2-*.db"))) == 1
+    assert rows(old.data_dir / "changepulse.db", "PRAGMA user_version") == [(2,)]
 
 
 # -- commands ---------------------------------------------------------------------------

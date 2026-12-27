@@ -98,10 +98,11 @@ ignore = [
 "src/changeplus/config/settings.py" = ["PLR0912", "PTH111", "PTH117"]
 "src/changeplus/core/dates.py" = ["PTH115"]
 "tests/**" = ["S101", "S603", "PLR0915", "PLC0415"]
+"benchmarks/**" = ["S603", "S607"]
 "tests/{compat,unit}/**" = ["E501", "PLR0917", "PLR1714", "RUF028", "S311"]
 
 [tool.mypy]
 python_version = "3.11"
 strict = true
 warn_unreachable = true
-files = ["src", "tests", "compat"]
+files = ["src", "tests", "compat", "benchmarks"]

@@ -153,7 +153,7 @@ _COMMANDS: dict[str, tuple[_Command, ...]] = {
     ),  # resolving a ref has its own method, resolve_ref
     "rev-list": (
         _Command(
-            optional=frozenset({"--topo-order", "--reverse", "--count"}),
+            optional=frozenset({"--topo-order", "--reverse", "--count", "--parents"}),
             numeric=frozenset({"--max-count"}),
             operand=rf"\^?{_SHA}|{_SHA}\.\.{_SHA}",
             operands=(1, 1000),

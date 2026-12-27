@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -86,6 +86,13 @@ class CodeMap:
             layout = (frozenset(files), *((p, files[p]) for p in sorted(files) if is_index(p)))
             self._layout[sha] = self._layouts.setdefault(layout, len(self._layouts))
 
+    def forget(self) -> None:
+        """Keep only what the commits read last need, so that a long history fits in memory."""
+        trees = [t for t in self._trees.values() if t is not None]
+        used = {(t.files[p], language_of(p) or "") for t in trees for p in t.parsed}
+        self._parsed = {key: self._parsed[key] for key in used if key in self._parsed}
+        self._views.clear()
+
     def _parse(self, keys: Sequence[tuple[str, str]]) -> None:
         contents = read_contents(self._repo, [blob for blob, _ in keys]).found if keys else {}
         ready = [k for k in keys if k[0] in contents]
@@ -108,10 +115,11 @@ class CodeMap:
 
 
 def _batches(
-    repo: GitRepository, items: Sequence[CommitAnalysis], positions: Sequence[int]
+    repo: GitRepository, items: Sequence[CommitAnalysis], positions: Sequence[int],
+    code: CodeMap | None = None,
 ) -> Iterator[tuple[CodeMap, Sequence[int]]]:
     """The commits a few at a time, with their code loaded."""
-    code = CodeMap(repo)
+    code = code or CodeMap(repo)
     for start in range(0, len(positions), _BATCH):
         batch = positions[start : start + _BATCH]
         wanted: dict[str, list[str]] = {}
@@ -195,17 +203,19 @@ class Relationships:
     tests: tuple[Related, ...]
 
 
-def relate(repo: GitRepository, items: Sequence[CommitAnalysis]) -> Relationships:
-    """``items`` are oldest first."""
+def facts_of(
+    items: Sequence[CommitAnalysis], brought: Callable[[Commit], tuple[str, ...]]
+) -> tuple[list[Facts], list[dict[int, str]]]:
+    """What grouping needs, and where each file is after each commit. ``items`` are oldest first."""
     files = _Files()
     facts: list[Facts] = []
-    paths_of: list[dict[int, str]] = []  # where each file is after each commit
+    paths_of: list[dict[int, str]] = []
     for item in items:
         commit = item.commit
         ids = [0] * len(item.files) if commit.is_merge else files.take(item)
         facts.append(Facts(
             commit.sha, commit.subject, commit.body, commit.is_merge, not commit.parents,
-            _brought(repo, commit),
+            brought(commit),
             {} if commit.is_merge else
             {n: f.file.path_display for n, f in zip(ids, item.files, strict=True)},
             {} if commit.is_merge else
@@ -213,14 +223,23 @@ def relate(repo: GitRepository, items: Sequence[CommitAnalysis]) -> Relationship
              for n, f in zip(ids, item.files, strict=True) for s in f.symbols},
         ))  # fmt: skip
         paths_of.append({n: path for path, n in files.now.items()})
+    return facts, paths_of
 
+
+def relate(
+    repo: GitRepository, items: Sequence[CommitAnalysis], *, since: int = 0,
+    brought: Callable[[Commit], tuple[str, ...]] | None = None, code: CodeMap | None = None,
+) -> Relationships:  # fmt: skip
+    """``items`` are oldest first. Those before ``since`` are context: they can be the older side of
+    a reason, but their own code is not read. ``code`` keeps what was parsed for the next call."""
+    facts, paths_of = facts_of(items, brought or (lambda commit: _brought(repo, commit)))
     tests = [_not_searched(item) for item in items]
     reasons: list[tuple[int, int, Reason]] = []
-    readable = [i for i in _readable(repo, items) if not items[i].commit.is_merge]
-    for code, batch in _batches(repo, items, readable):
+    readable = [i for i in _readable(repo, items) if i >= since and not items[i].commit.is_merge]
+    for loaded, batch in _batches(repo, items, readable, code):
         for i in batch:
-            tests[i] = _tests_of(code, items[i])
-            reasons += _uses(code, items, facts, paths_of[i], i)
+            tests[i] = _tests_of(loaded, items[i])
+            reasons += _uses(loaded, items, facts, paths_of[i], i)
     return Relationships(tuple(facts), tuple(reasons), tuple(tests))
 
 

@@ -10,7 +10,8 @@ changes them.
 - **Standup updates** with today's work and the last active day before it
 - **Summaries of any period or range**: a day, a week, or everything between two versions
 - **Changed functions and classes** of a commit, for Python, JavaScript and TypeScript (optional)
-- **Commit search** across the days you have reported
+- **Commit search** across the days you have reported, or a [whole branch](docs/index-search.md) with its
+  files, functions and tests
 - **Release notes your customers can read**, checked and approved by you
 - **Technical changelogs** that list every commit of a release once
 - **Answers in your AI coding assistant**, through a local MCP server
@@ -109,7 +110,9 @@ afterwards.
 | `changeplus changes` | Shows which functions, classes and methods commits changed. Needs an [extra and your permission](docs/code-changes.md). |
 | `changeplus activity` | Groups commits that belong together and says why. Best with the same [extra and permission](docs/code-changes.md#grouped-activity). |
 | `changeplus report` | Shows saved daily reports; `--list` lists them |
-| `changeplus search login` | Searches the commits that daily reports have stored |
+| `changeplus search login` | Searches the commits that daily reports have stored. With `--indexed`, everything in the index. |
+| `changeplus index` | Makes or updates an [index](docs/index-search.md) of what every commit changed |
+| `changeplus backup` | Copies the database, lists the copies, or [puts one back](docs/index-search.md#backups) |
 | `changeplus release --base v1.0` | Drafts release notes for everything after `v1.0` |
 | `changeplus migrate` | Copies settings and history from [ChangePulse](docs/installation.md#moving-from-changepulse), the old name |
 | `changeplus mcp` | Serves the allowed repositories to an AI coding assistant |
@@ -154,7 +157,7 @@ three read-only tools and only the repositories you allowed.
 
 | | |
 |---|---|
-| **Implemented and tested** (Linux) | Daily reports, standups, summaries, search, release notes and changelogs, the MCP server, the Claude Code plugin |
+| **Implemented and tested** (Linux) | Daily reports, standups, summaries, search and index, release notes and changelogs, the MCP server, the Claude Code plugin |
 | **Partially verified** | Codex and Cursor, as described above |
 | **Not yet supported** | Windows (opening a repository is refused), macOS (never tested), uncommitted work, SHA-256 repositories |
 
@@ -169,6 +172,7 @@ rely on a report.
 - [Installation](docs/installation.md)
 - [Daily reports, standups and search](docs/daily-reports.md)
 - [Changed functions and classes](docs/code-changes.md)
+- [The index: search everything a branch changed](docs/index-search.md)
 - [Release notes and changelogs](docs/release-notes.md)
 - [Limitations](docs/limitations.md)
 - [Architecture](docs/architecture.md): how it works, and which tests check each guarantee

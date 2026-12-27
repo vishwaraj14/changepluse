@@ -78,7 +78,8 @@ changeplus search 4f4fe22
 ```
 
 Finds text in messages and file paths, or a commit by its SHA. **It searches only commits that a daily
-report has stored**, so run `changeplus daily` first.
+report has stored**, so run `changeplus daily` first. To search a whole branch, and the functions and
+classes that changed, make an [index](index-search.md).
 
 ## Options that many commands share
 

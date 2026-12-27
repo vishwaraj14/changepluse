@@ -75,6 +75,8 @@ jobs:
           changeplus standup --author me
           changeplus init --yes --code
           changeplus changes --last 3
+          changeplus index
+          changeplus search --indexed login
           changeplus release --base v1.0 --head v1.1 --audience customer
       - name: The old command name
         run: |

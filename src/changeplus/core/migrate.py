@@ -27,6 +27,7 @@ from changeplus.config.paths import Paths
 from changeplus.config.permissions import granted_repositories
 from changeplus.core.dates import format_utc
 from changeplus.models import ChangePlusError, StorageError
+from changeplus.storage.backup import copy_database
 from changeplus.storage.files import check_owned_file
 
 OLD_NAME = "changepulse"
@@ -212,20 +213,10 @@ def _tables(db: sqlite3.Connection) -> dict[str, int]:
     return {n: int(db.execute(f'SELECT count(*) FROM "{n}"').fetchone()[0]) for n in names}  # noqa: S608
 
 
-def _snapshot(source: str, target: Path, change: Callable[[sqlite3.Connection], None]) -> None:
-    """SQLite's own copy: one moment in time, including what is still in the -wal file."""
-    os.close(os.open(target, _NEW, 0o600))
-    with (
-        closing(sqlite3.connect(source, uri=True, timeout=10.0)) as reader,
-        closing(sqlite3.connect(target)) as writer,
-    ):
-        reader.backup(writer)
-        change(writer)
-        writer.commit()
-        if [r[0] for r in writer.execute("PRAGMA integrity_check")] != ["ok"]:
-            raise StorageError("the history database is damaged")
-        # One plain file, without a -wal of its own. Opening it for use turns that on again.
-        writer.execute("PRAGMA journal_mode = DELETE")
+def _snapshot(source: Path, target: Path, change: Callable[[sqlite3.Connection], None]) -> None:
+    uri = f"{source.absolute().as_uri()}?mode=ro"
+    with closing(sqlite3.connect(uri, uri=True, timeout=10.0)) as reader:
+        copy_database(reader, target, change)
 
 
 def _copy_database(
@@ -243,8 +234,8 @@ def _copy_database(
                 (after, len(before) + 1, len(before), before),
             )
 
-    _snapshot(f"{source.absolute().as_uri()}?mode=ro", backup, lambda _: None)
-    _snapshot(f"{backup.absolute().as_uri()}?mode=ro", target, move_reports)
+    _snapshot(source, backup, lambda _: None)
+    _snapshot(backup, target, move_reports)
     with closing(sqlite3.connect(backup)) as one, closing(sqlite3.connect(target)) as two:
         rows, copied = _tables(one), _tables(two)
     if rows != copied:

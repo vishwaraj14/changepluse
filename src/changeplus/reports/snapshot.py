@@ -32,7 +32,7 @@ from changeplus.security.redact import visible
 SCHEMA_VERSION = "1.0"
 _FILES_SHOWN = 15
 _TOP_FILES = 10
-_STATUS_WORDS = {
+STATUS_WORDS = {
     FileStatus.ADDED: "added", FileStatus.COPIED: "copied", FileStatus.DELETED: "deleted",
     FileStatus.MODIFIED: "modified", FileStatus.RENAMED: "renamed",
     FileStatus.TYPE_CHANGED: "type changed", FileStatus.UNMERGED: "unmerged",
@@ -118,7 +118,7 @@ def file_json(change: FileChange) -> dict[str, object]:
         "old_path": change.old_path_bytes.decode("utf-8", "backslashreplace")
         if change.old_path_bytes is not None
         else None,
-        "status": _STATUS_WORDS[change.status],
+        "status": STATUS_WORDS[change.status],
         "insertions": change.insertions,
         "deletions": change.deletions,
         "binary": change.is_binary,
@@ -221,7 +221,7 @@ def file_line(change: FileChange) -> str:
         detail = "binary"
     else:
         detail = _counts(change.insertions or 0, change.deletions or 0)
-    return f"    - {_STATUS_WORDS[change.status]}: {name} ({detail})"
+    return f"    - {STATUS_WORDS[change.status]}: {name} ({detail})"
 
 
 def commit_lines(snapshot: Snapshot, commit: Commit, files: Sequence[FileChange]) -> list[str]:

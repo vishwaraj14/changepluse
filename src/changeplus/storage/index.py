@@ -30,6 +30,7 @@ from changeplus.models import (
     StorageError,
 )
 from changeplus.storage.db import SQLiteStore, like_literal
+from changeplus.storage.index_reader import BranchReader
 
 _MANY = 500  # values in one statement; old versions of SQLite allow 999
 
@@ -72,6 +73,7 @@ class IndexQuery:
     start: datetime | None = None
     end: datetime | None = None  # not included
     limit: int = 20
+    offset: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -103,7 +105,8 @@ class FoundGroup:
 
 @dataclass(frozen=True, slots=True)
 class IndexedCommit:
-    """``files`` and ``symbols`` are those that contain a word of the search."""
+    """``files`` and ``symbols`` are those that contain a word of the search, and ``message`` is
+    whether the message does."""
 
     sha: str
     subject: str
@@ -113,6 +116,7 @@ class IndexedCommit:
     symbols: tuple[FoundSymbol, ...]
     tests: tuple[FoundTest, ...]
     group: FoundGroup | None
+    message: bool
 
 
 def _marks(values: Sequence[object]) -> str:
@@ -529,6 +533,9 @@ class RepositoryIndex:
         }  # fmt: skip
         return [found[p] for p in positions]
 
+    def on_branch(self, ref_id: int) -> BranchReader:
+        return BranchReader(self._read, ref_id)
+
     # -- questions ------------------------------------------------------------------------------
 
     def totals(self, repo_id: int) -> dict[str, int]:
@@ -567,13 +574,13 @@ class RepositoryIndex:
         chosen = [tests[c] for c in columns]
         return "(" + " OR ".join(chosen) + ")", [pattern] * sum(t.count("?") for t in chosen)
 
-    def search(self, refs: Sequence[int], query: IndexQuery) -> list[IndexedCommit]:
-        """Commits of these branches, newest author date first."""
+    def search(self, refs: Sequence[int], query: IndexQuery) -> tuple[list[IndexedCommit], int]:
+        """Commits of these branches, newest author date first, and how many there are in all."""
         names = {"message": "message", "files": "paths", "symbols": "symbols"}
         columns = {c: "" for w, c in names.items()
                    if query.where in (None, w) and (w != "symbols" or query.code)}  # fmt: skip
         if not refs or not columns:
-            return []
+            return [], 0
         where = [f"c.id IN (SELECT commit_id FROM index_ref_commits WHERE ref_id IN"  # noqa: S608
                  f" ({_marks(refs)}))"]  # fmt: skip
         params: list[object] = [*refs]
@@ -593,12 +600,13 @@ class RepositoryIndex:
             f" FROM index_commits c WHERE {' AND '.join(where)} ORDER BY author_date DESC, sha",
             tuple(params),
         )
-        chosen = [
+        found = [
             r for r in rows
             if query.author is None
             or Person(r["author_name"], r["author_email"]).is_called(query.author)
-        ][: query.limit]  # fmt: skip
-        return [self._found(r, refs, query, columns) for r in chosen]
+        ]  # fmt: skip
+        chosen = found[query.offset : query.offset + query.limit]
+        return [self._found(r, refs, query, columns) for r in chosen], len(found)
 
     def _found(
         self, row: sqlite3.Row, refs: Sequence[int], query: IndexQuery, columns: Mapping[str, str]
@@ -609,6 +617,7 @@ class RepositoryIndex:
             return any(w in t.casefold() for w in words for t in texts if t)
 
         key = row["id"]
+        body = self._read("SELECT body FROM index_commits WHERE id = ?", (key,))[0]["body"]
         files = self._read("SELECT * FROM index_files WHERE commit_id = ? ORDER BY seq", (key,))
         paths = {f["seq"]: f["path"] for f in files}
         symbols = self._read(
@@ -625,6 +634,7 @@ class RepositoryIndex:
                   for s in symbols if "symbols" in columns and has(s["name"])),
             tuple(FoundTest(t["path"], t["confidence"]) for t in tests),
             self._group(refs[0], key) if query.code else None,
+            "message" in columns and has(body),
         )  # fmt: skip
 
     def _group(self, ref_id: int, commit: int) -> FoundGroup | None:

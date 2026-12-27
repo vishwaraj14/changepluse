@@ -73,6 +73,12 @@ class ReportNotFoundError(ChangePlusError):
     code = "report_not_found"
 
 
+class IndexNotFoundError(ReportNotFoundError):
+    """There is no repository index, or it does not have the wanted branch."""
+
+    code = "index_not_found"
+
+
 class ReleaseError(ChangePlusError):
     """A release draft cannot be made, changed or approved."""
 

@@ -677,7 +677,7 @@ def test_an_index_of_an_older_format_is_made_again(
 ) -> None:
     repo = shop(world)
     world.refresh(repo)
-    monkeypatch.setattr(indexing, "FORMAT", 2)
+    monkeypatch.setattr(indexing, "FORMAT", indexing.FORMAT + 1)
     change = world.refresh(repo)
     assert (change.rebuilt, change.read) == (True, 9)
     assert not world.refresh(repo).rebuilt

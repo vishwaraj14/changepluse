@@ -36,6 +36,16 @@ def groups(*commits: Facts) -> list[tuple[int, ...]]:
     return [g.members for g in group(len(commits), connect(commits))]
 
 
+def test_every_name_is_shown_with_its_own_file() -> None:
+    changed = {(1, "login"): "modified", (1, "logout"): "modified", (2, "test_login"): "modified"}
+    files = {1: "src/auth.py", 2: "tests/test_auth.py"}
+    (link,) = connect((fact(1, "Trim names", symbols=changed, files=files),
+                       fact(2, "Trim names", symbols=changed, files=files)))  # fmt: skip
+    assert link.reasons[0].text == (
+        "both changed login, logout in src/auth.py and test_login in tests/test_auth.py"
+    )
+
+
 def test_unrelated_commits_stay_alone() -> None:
     commits = (
         fact(1, "Add login form", symbols={(1, "login"): "added"}),

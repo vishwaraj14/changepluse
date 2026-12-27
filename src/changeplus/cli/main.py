@@ -737,7 +737,7 @@ def mcp(
     release_host: Annotated[
         ReleaseHost | None,
         typer.Option("--release-host", help="Also offer the release wording tools, to this AI "
-                     "host. Without it there are only three read-only tools."),
+                     "host. Without it every tool only reads."),
     ] = None,
 ) -> None:  # fmt: skip
     """Serve the allowed repositories to a coding agent over standard input and output."""

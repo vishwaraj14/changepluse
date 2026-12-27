@@ -221,6 +221,15 @@ def schema_version(conn: sqlite3.Connection) -> int:
     return int(conn.execute("PRAGMA user_version").fetchone()[0])
 
 
+def _check_version(current: int, latest: int) -> None:
+    if current > latest:
+        raise StorageError(
+            f"the history database has schema version {current}, newer than this "
+            f"ChangePlus supports ({latest})",
+            hint="upgrade ChangePlus, or use --no-history",
+        )
+
+
 def migrate(
     conn: sqlite3.Connection, migrations: Sequence[tuple[int, str]] | None = None,
     before: Callable[[int], None] | None = None,
@@ -232,12 +241,7 @@ def migrate(
     steps = list(migrations) if migrations is not None else load_migrations()
     latest = steps[-1][0] if steps else 0
     current = schema_version(conn)
-    if current > latest:
-        raise StorageError(
-            f"the history database has schema version {current}, newer than this "
-            f"ChangePlus supports ({latest})",
-            hint="upgrade ChangePlus, or use --no-history",
-        )
+    _check_version(current, latest)
     if before is not None and 0 < current < latest:
         before(current)
     for version, sql in steps:
@@ -319,6 +323,7 @@ class SQLiteStore:
         path: Path,
         *,
         may_tighten_dir: bool = False,
+        read_only: bool = False,
         connection_factory: type[sqlite3.Connection] = sqlite3.Connection,
     ) -> SQLiteStore:
         """Open (creating if needed) and migrate the history database.
@@ -330,6 +335,9 @@ class SQLiteStore:
         with one name, owned by the user; links are never followed. An existing file is
         made 0600 only after SQLite has read it, so a file that is not a database is
         never changed. ``connection_factory`` exists for fault-injection tests.
+
+        With ``read_only`` the database keeps its schema version, SQLite refuses every change,
+        and all reads see the same moment, even while another program writes.
         """
         ensure_private_dir(path.parent, may_tighten=may_tighten_dir)
         identity = prepare_database_file(path)
@@ -344,10 +352,15 @@ class SQLiteStore:
         try:
             verify_opened_database(conn, path, identity)  # before anything is written
             conn.row_factory = sqlite3.Row
-            conn.execute("PRAGMA journal_mode = WAL")
-            conn.execute("PRAGMA synchronous = FULL")
-            conn.execute("PRAGMA foreign_keys = ON")
-            _upgrade(conn, path)
+            if read_only:
+                conn.execute("PRAGMA query_only = ON")
+                _check_version(schema_version(conn), len(load_migrations()))
+                conn.execute("BEGIN")
+            else:
+                conn.execute("PRAGMA journal_mode = WAL")
+                conn.execute("PRAGMA synchronous = FULL")
+                conn.execute("PRAGMA foreign_keys = ON")
+                _upgrade(conn, path)
             secure_database_files(path, identity)
         except StorageError:
             conn.close()

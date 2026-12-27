@@ -47,7 +47,7 @@ from changeplus.models import (
     ConfigError,
     HistoryUnavailableError,
     IncompleteReason,
-    ReportNotFoundError,
+    IndexNotFoundError,
     UnknownRefError,
 )
 from changeplus.reports.persist import repository_lock
@@ -63,7 +63,7 @@ from changeplus.storage.index import (
     RepositoryIndex,
 )
 
-FORMAT = 1
+FORMAT = 2
 """Raise this when the same commit would be analyzed or grouped differently. Every index is then
 made again at its next refresh."""
 
@@ -136,8 +136,10 @@ def _short(name: str) -> str:
 
 @contextmanager
 def _index(
-    repo: GitRepository, paths: Paths, settings: Settings, *, create: bool
-) -> Iterator[RepositoryIndex | None]:
+    repo: GitRepository, paths: Paths, settings: Settings, *, create: bool = False,
+    read_only: bool = False,
+) -> Iterator[RepositoryIndex | None]:  # fmt: skip
+    """``None`` if there is none. With ``read_only`` the database is not created or changed."""
     if settings.storage is StorageMode.NONE:
         raise HistoryUnavailableError(
             "the index needs local storage, which is turned off",
@@ -146,9 +148,13 @@ def _index(
     if not create and not os.path.lexists(paths.database_file):
         yield None
         return
-    store = SQLiteStore.open(paths.database_file, may_tighten_dir=paths.default_location)
+    store = SQLiteStore.open(
+        paths.database_file, may_tighten_dir=paths.default_location, read_only=read_only
+    )
     try:
-        yield RepositoryIndex(store)
+        # A database of an earlier version has reports, but no index yet.
+        has_index = store.read("SELECT 1 FROM sqlite_master WHERE name = 'index_repositories'")
+        yield RepositoryIndex(store) if has_index else None
     finally:
         store.close()
 
@@ -420,12 +426,12 @@ def _state(
 ) -> IndexState:  # fmt: skip
     return IndexState(
         repository_name(repo.layout.root),
-        tuple(_branch_state(repo, r, target, tips) for r in index.refs(repo_id).values()),
+        tuple(branch_state(repo, r, target, tips) for r in index.refs(repo_id).values()),
         index.totals(repo_id), repo.code_allowed, parser_installed(),
     )  # fmt: skip
 
 
-def _branch_state(
+def branch_state(
     repo: GitRepository, ref: IndexedRef, target: Target, tips: Mapping[str, str]
 ) -> BranchState:
     current = ref.name == target.ref_name
@@ -437,22 +443,26 @@ def _branch_state(
 
 
 @contextmanager
-def _existing(
+def existing_index(
     repository: Path, paths: Paths, settings: Settings, git: Path | None
 ) -> Iterator[tuple[GitRepository, RepositoryIndex, int]]:
     repo = open_repository(repository, paths=paths, git=git)
     repo.require_history()
-    with _index(repo, paths, settings, create=False) as index:
+    with _index(repo, paths, settings, read_only=True) as index:
         found = index.repository(_text(repo.layout.common_dir)) if index is not None else None
         if index is None or found is None:
-            raise ReportNotFoundError("this repository has no index yet", hint=_MAKE_ONE)
+            raise IndexNotFoundError("this repository has no index yet", hint=_MAKE_ONE)
+        if found[1] != FORMAT:
+            raise IndexNotFoundError(
+                "the index was made by another version of ChangePlus", hint=_MAKE_ONE
+            )
         yield repo, index, found[0]
 
 
 def index_state(
     repository: Path, *, paths: Paths, settings: Settings | None = None, git: Path | None = None
 ) -> IndexState:
-    with _existing(repository, paths, settings or Settings(), git) as (repo, index, repo_id):
+    with existing_index(repository, paths, settings or Settings(), git) as (repo, index, repo_id):
         return _state(repo, index, repo_id, read_target(repo), branches(repo))
 
 
@@ -464,11 +474,11 @@ def delete_index(
     common = _text(repo.layout.common_dir)
     with (
         repository_lock(paths, f"index-{repo_key(common)}"),
-        _index(repo, paths, settings or Settings(), create=False) as index,
+        _index(repo, paths, settings or Settings()) as index,
     ):
         found = index.repository(common) if index is not None else None
         if index is None or found is None:
-            raise ReportNotFoundError("this repository has no index")
+            raise IndexNotFoundError("this repository has no index")
         index.require_text_search()
         with index.transaction():
             index.delete_repository(found[0])
@@ -486,14 +496,14 @@ def search_index(
     if not words:
         raise ConfigError("the search text is empty")
     zone = resolve_report_zone(settings.report.timezone, system_name=system_zone_name()).zone
-    with _existing(repository, paths, settings, git) as (repo, index, repo_id):
+    with existing_index(repository, paths, settings, git) as (repo, index, repo_id):
         if where == "symbols":
             repo.require_code()
         target = read_target(repo)
         refs = index.refs(repo_id)
         own = refs.get(target.ref_name)
         if own is None and not every_branch:
-            raise ReportNotFoundError(
+            raise IndexNotFoundError(
                 f"the branch {target.display_name} is not in the index yet", hint=_MAKE_ONE
             )
         chosen = [r for r in refs.values() if r is own or every_branch]
@@ -506,7 +516,7 @@ def search_index(
         tips = branches(repo)
         return IndexSearch(
             repository_name(repo.layout.root), " ".join(words),
-            tuple(_branch_state(repo, r, target, tips) for r in chosen),
-            tuple(index.search([r.id for r in chosen], query)), repo.code_allowed,
+            tuple(branch_state(repo, r, target, tips) for r in chosen),
+            tuple(index.search([r.id for r in chosen], query)[0]), repo.code_allowed,
             index.totals(repo_id)["without_code"],
         )  # fmt: skip

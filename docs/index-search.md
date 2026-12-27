@@ -58,6 +58,34 @@ A result can name a group: commits that [belong together](code-changes.md#groupe
 commit is compared with at least the 100 before it, so groups can differ a little from those of
 `changeplus activity`.
 
+## From an AI coding assistant
+
+An assistant that is [connected to ChangePlus](../README.md#use-it-from-an-ai-coding-assistant) can ask the
+index these questions:
+
+| Tool | Answers |
+|---|---|
+| `get_index_status` | Is there an index, and how far is it behind git? |
+| `get_repository_overview` | Size, age, authors, languages, what changes most, recent commits and groups |
+| `search_history` | Which commits have these words in the message, paths or names of functions? |
+| `get_commit_details` | Which files, functions and lines did a commit change, and which tests use them? |
+| `get_code_history` | Which commits changed this file, function, class or method? |
+| `get_related_tests` | Which tests use what a commit changed, or this file or function? |
+| `get_related_commits` | Which commits belong together with this one, and why? |
+| `get_related_files` | Which files change together with this one, and which tests use it? |
+| `list_feature_groups` | Which commits belong to one piece of work, and why? |
+
+- **You make the index, not the assistant.** No tool makes or updates one. Without an index, the tool says
+  that you have to run `changeplus index`. With an old one it answers, and says how many commits are missing.
+- **Every answer is a page** of at most about 30,000 characters plus a short frame, with the number of all results
+  and the start of the next page. Every result has its commits and files; every connection has its reason.
+- **Without permission for source code**, functions, line numbers, tests and what was concluded from them
+  are left out, also if the index still has them. Groups are left out if code was read to make them.
+- **Source text is never returned**, and neither are full messages or email addresses. A search does look in
+  full messages, and says so with `"matched_in": ["message"]`.
+- Questions about a file or function leave merges out, because they repeat other commits. "Changes
+  together" ignores commits with more than 25 files. Imports between files are not in the index.
+
 ## What is stored
 
 Commit messages without recognizable secrets, names, email addresses, dates, file names, line numbers,

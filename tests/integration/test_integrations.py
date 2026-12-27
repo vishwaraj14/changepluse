@@ -18,6 +18,7 @@ from mcp.types import CallToolResult
 
 from changeplus.config.paths import Paths
 from changeplus.core.daily import DailyRequest, run_daily
+from changeplus.core.indexing import refresh_index
 from tests.security.conftest import Lab, allow
 
 ROOT = Path(__file__).parents[2]
@@ -26,7 +27,12 @@ CURSOR = json.loads((ROOT / "examples/cursor/.cursor/mcp.json").read_text())
 RULE = (ROOT / "examples/cursor/.cursor/rules/changeplus.mdc").read_text()
 SKILL = (ROOT / ".agents/skills/changeplus-daily-summary/SKILL.md").read_text()
 CLAUDE_SKILL = (ROOT / "plugins/claude-code/skills/daily-summary/SKILL.md").read_text()
-READ_ONLY = {"get_activity_summary", "list_recent_activity", "get_daily_report"}
+DAILY = {"get_activity_summary", "list_recent_activity", "get_daily_report"}
+READ_ONLY = DAILY | {
+    "get_index_status", "get_repository_overview", "search_history", "get_commit_details",
+    "get_code_history", "get_related_tests", "get_related_commits", "get_related_files",
+    "list_feature_groups",
+}  # fmt: skip
 PLACEHOLDER = "/absolute/path/to/your/project"
 
 codex = CODEX["mcp_servers"]["changeplus"]
@@ -89,7 +95,7 @@ def data(result: CallToolResult) -> dict[str, Any]:
 
 
 @pytest.mark.parametrize("app", ["codex", "cursor"])
-def test_all_three_tools_answer_with_real_commits(lab: Lab, host: Host, app: str) -> None:
+def test_the_daily_tools_answer_with_real_commits(lab: Lab, host: Host, app: str) -> None:
     repo = lab.repo("my-app")
     allow(host.paths, repo)
     run_daily(DailyRequest(repo), paths=host.paths, git=lab.git_path)
@@ -106,6 +112,24 @@ def test_all_three_tools_answer_with_real_commits(lab: Lab, host: Host, app: str
     assert [c["sha"] for c in recent["commits"]] == history[-2:]
     assert [c["sha"] for c in reports["reports"][0]["commits"]] == history
     assert {period["repository"], recent["repository"]} == {"my-app"}
+
+
+def test_the_index_is_used_but_not_made(lab: Lab, host: Host) -> None:
+    """Over standard input and output, as an assistant does it."""
+    repo = lab.repo("my-app")
+    allow(host.paths, repo)
+    asked: tuple[Call, ...] = (
+        ("get_index_status", {}), ("search_history", {"text": "c"}),
+        ("get_commit_details", {"commit": "HEAD"}),
+    )  # fmt: skip
+    _, (status, *refused) = host(codex["args"], repo, *asked)
+    assert data(status)["indexed"] is False
+    assert all(r.is_error and "changeplus index" in str(r.content) for r in refused)
+    refresh_index(repo, paths=host.paths, git=lab.git_path)
+    _, (status, found, details) = host(codex["args"], repo, *asked)
+    assert data(status)["branches"][0]["up_to_date"]
+    assert data(found)["index"]["indexed_commits"] == len(lab.shas(repo))
+    assert data(details)["commit"]["sha"] == lab.shas(repo)[0]
 
 
 def test_codex_uses_the_repository_of_the_working_folder(lab: Lab, host: Host) -> None:
@@ -176,7 +200,9 @@ def test_example_files() -> None:
     assert set(codex) == {"command", "args", "enabled_tools"}
     assert set(cursor) == {"type", "command", "args"}
     assert "alwaysApply: false" in RULE
-    assert set(re.findall(r"`((?:get|list|save)_\w+)`", RULE + SKILL)) == READ_ONLY
+    named = r"`((?:get|list|save|search)_\w+)`"
+    assert set(re.findall(named, RULE)) == READ_ONLY
+    assert set(re.findall(named, SKILL)) == DAILY
 
 
 def test_shared_skill_is_the_claude_code_skill() -> None:

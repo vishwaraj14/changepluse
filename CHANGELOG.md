@@ -7,7 +7,7 @@ Changes that users of ChangePlus will notice. The format follows
 
 ### New name
 
-ChangePulse is now called **ChangePlus**. The commands, options, MCP tools and reports are the same.
+ChangePulse is now called **ChangePlus**. The existing commands, options, MCP tools and reports are the same.
 
 - The package is `changeplus-dev` and the command is `changeplus`. See
   [Moving from ChangePulse](docs/installation.md#moving-from-changepulse).
@@ -28,6 +28,11 @@ ChangePulse is now called **ChangePlus**. The commands, options, MCP tools and r
 - `activity`: commits grouped by what connects them, with the reason for every connection.
 - `index` and `search --indexed`: an index of a whole branch, with changed files, functions and classes,
   related tests and groups. Later runs read only new commits. See [The index](docs/index-search.md).
+- `mcp`: nine more read-only tools that answer from the index: overview, search, details of a commit, history
+  of a file or function, related tests, commits and files, groups, and the state of the index. They have
+  output schemas and pages. No tool makes or updates an index. The three earlier tools did not change. See
+  [From an AI coding assistant](docs/index-search.md#from-an-ai-coding-assistant).
+- Claude Code plugin: the skill `repository-history`, for questions about the index.
 - `backup`: copies the database, lists the copies, or puts one back. A copy is also made automatically before
   a new version changes the database.
 - `init --code`: a separate permission for reading source code. Repositories you allowed before keep

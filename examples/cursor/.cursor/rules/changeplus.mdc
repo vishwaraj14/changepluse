@@ -1,10 +1,15 @@
 ---
-description: Questions about recent git work, daily summaries, standups, or what changed between commits, using ChangePlus
+description: Questions about recent git work, daily summaries, standups, what changed between commits, the history of a file or function, and related tests, using ChangePlus
 alwaysApply: false
 ---
 
 - Answer from the ChangePlus MCP tools: `get_activity_summary`, `list_recent_activity` and
   `get_daily_report`. Do not run git in the terminal instead.
+- For the history of a file or function, related tests, commits and files, or an overview, use the tools
+  that read the index: `get_repository_overview`, `search_history`, `get_commit_details`,
+  `get_code_history`, `get_related_tests`, `get_related_commits`, `get_related_files`,
+  `list_feature_groups` and `get_index_status`. Pass on the limits in `notes`.
 - Follow the skill `changeplus-daily-summary` in `.agents/skills/` if it is there.
 - Give the short commit SHA for every item, and use only what the tools returned.
-- On `setup_required`, tell the user to run `changeplus init`. Do not run it for them.
+- On `setup_required`, tell the user to run `changeplus init`. On `index_not_found`, tell them to run
+  `changeplus index`. Do not run either for them.

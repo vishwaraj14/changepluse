@@ -201,6 +201,14 @@ def _from_messages(commits: Sequence[Facts], usable: Sequence[int], to: _Reasons
                             {"words": sorted(both)}))  # fmt: skip
 
 
+def _in_files(chosen: Iterable[tuple[str, str]]) -> str:
+    """At most five names, each with the file it is in."""
+    by_path: dict[str, list[str]] = defaultdict(list)
+    for path, name in sorted(set(chosen), key=lambda c: (is_test(c[0]), c))[:5]:
+        by_path[path].append(name)
+    return " and ".join(f"{', '.join(names)} in {path}" for path, names in by_path.items())
+
+
 def _from_code(commits: Sequence[Facts], usable: Sequence[int], to: _Reasons) -> None:
     narrow = [i for i in usable if not commits[i].broad]
     same_symbol: dict[tuple[int, int], list[tuple[int, str]]] = defaultdict(list)
@@ -218,10 +226,9 @@ def _from_code(commits: Sequence[Facts], usable: Sequence[int], to: _Reasons) ->
         for strong, chosen in ((True, follows), (False, [k for k in keys if k not in follows])):
             if not chosen:
                 continue
-            names = ", ".join(sorted({name for _, name in chosen})[:5])
-            path = commits[b].files.get(chosen[0][0], "")
-            text = (f"{newer[chosen[0]]} {names} in {path}, which the other commit added"
-                    if strong else f"both changed {names} in {path}")  # fmt: skip
+            where = _in_files((commits[b].files.get(f, ""), name) for f, name in chosen)
+            text = (f"{newer[chosen[0]]} {where}, which the other commit added"
+                    if strong else f"both changed {where}")  # fmt: skip
             to.add(a, b, Reason(
                 "follows_up" if strong else "same_symbol", "code", strong, text,
                 {"symbols": [{"path": commits[b].files.get(f, ""), "name": n} for f, n in chosen]},
@@ -262,7 +269,7 @@ def _from_merges(commits: Sequence[Facts], to: _Reasons) -> None:
 # -- groups ------------------------------------------------------------------------
 
 
-def _enough(reasons: Sequence[Reason]) -> bool:
+def enough(reasons: Sequence[Reason]) -> bool:
     if any(r.strong for r in reasons):
         return True
     if {r.code for r in reasons} == {"same_file", "shared_words"}:  # one word is too little here
@@ -284,7 +291,7 @@ def connect(
             to.add(one, other, reason)
     return tuple(
         Link(a, b, tuple(sorted(reasons, key=lambda r: (not r.strong, r.code, r.text))))
-        for (a, b), reasons in sorted(to.found.items()) if _enough(reasons)
+        for (a, b), reasons in sorted(to.found.items()) if enough(reasons)
     )  # fmt: skip
 
 

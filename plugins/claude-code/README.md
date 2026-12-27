@@ -34,7 +34,26 @@ Then ask, for example:
 - Prepare my standup update.
 - What changed between v1.0 and HEAD?
 
-`/changeplus:daily-summary` and `/changeplus:release-notes` start the skills directly. `/mcp` shows whether the server runs.
+`/changeplus:daily-summary`, `/changeplus:repository-history` and `/changeplus:release-notes` start the skills
+directly. `/mcp` shows whether the server runs.
+
+## Questions about the code's history
+
+Make an [index](../../docs/index-search.md) first, and again when you want new commits in it:
+
+```sh
+changeplus init --code    # optional: also functions, classes and related tests
+changeplus index
+```
+
+Then ask, for example:
+
+- Who changed `Session.refresh`, and in which commits?
+- Which tests use `src/auth/login.py`?
+- What usually changes together with this file?
+- Which commits belong to the work on session expiry?
+
+Claude cannot make or update the index. It tells you when it is missing or old.
 
 ## Release notes
 
@@ -49,7 +68,8 @@ or create `release-notes.md`. Steps 2 and 3 are optional.
 ## What Claude receives
 
 Commit SHAs, messages' first lines, author names, dates, file names and line counts, with
-recognizable secrets removed. Never source files or authors' email addresses. Full commit messages are given only
+recognizable secrets removed. If you allowed reading source code and made an index: also names and line
+numbers of functions, classes and tests. Never source files or authors' email addresses. Full commit messages are given only
 for a release you allowed with `--share`, one release at a time. Claude Code
 sends what it receives to Anthropic, as it does with everything in a conversation.
 
@@ -67,6 +87,8 @@ allowed_repos = ["/path/to/other-project"]
 |---|---|
 | The server does not start | Check that `changeplus --version` works in the same terminal |
 | `setup_required` | Run `changeplus init` in the project |
+| `index_not_found` | Run `changeplus index` in the project |
+| `code_access_required` | Run `changeplus init --code`, if you agree, then `changeplus index` |
 | `consent_required` | Run `changeplus release --share RUN_ID` in a terminal, if you agree |
 | "does not know your name" | Set `author = "Your Name"` under `[report]` in `config.toml` |
 

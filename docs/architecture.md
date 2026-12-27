@@ -131,13 +131,14 @@ database keeps the reasons and each run's warnings.
 
 ## Command line, summaries and MCP server
 
-`cli/main.py` and `mcp/server.py` only read arguments and show results. The work is in `core/`:
+`cli/main.py` and `mcp/` only read arguments and show results. The work is in `core/`:
 
 | Module | Does | Stores anything? |
 |---|---|---|
 | `core/access.py` | Finds the repository, grants or withdraws access, creates `config.toml` | Permissions, audit entry |
 | `core/daily.py` | The daily report | Report, commits, checkpoint |
 | `core/summary.py` | Summaries and standups, read from git each time | No |
+| `core/intelligence.py` | Questions about the index, for the MCP tools | No |
 | `core/history.py` | Reads stored reports and searches stored commits | No |
 
 **Access.** `init` validates a repository and records the decision without reading history. It
@@ -153,7 +154,8 @@ the server was started for (`--repo`, or `allowed_repos` in `config.toml`) *and*
 `init`. The `repository` argument is compared as text with that list, so no other path is
 looked at. Access and settings are read again for every call. Results leave out source code,
 emails and message bodies, and hold at most 200 commits with 20 files each. Totals always cover
-everything, and `commits_omitted` and `files_omitted` say what was left out.
+everything, and `commits_omitted` and `files_omitted` say what was left out. The tools that read the
+index are described [below](#questions-from-an-ai-client).
 
 **Limits.**
 
@@ -321,6 +323,39 @@ and searches are the median of five.
 Most of the time goes into parsing test files, to find related tests. The test files are parsed anew at
 each refresh, which is why even one commit takes a few seconds.
 
+### Questions from an AI client
+
+```
+mcp/index_tools.py ─► core/intelligence.py ─► storage/index_reader.py ─► the database, read-only
+   arguments, schemas     what may be shown         SQL for one branch
+```
+
+`core/intelligence_model.py` has the answers as pydantic models. The MCP SDK publishes them as output
+schemas and checks every answer against them.
+
+**Never made, never changed.** `existing_index` opens the database with `read_only`: it is not created or
+migrated, SQLite refuses changes (`query_only`), and all reads of one answer are one transaction, so a refresh
+in another terminal cannot mix two states. Git is asked only for branches, how far the index is behind, and
+what a branch or tag means.
+
+**What is hidden without permission for source code.** The permission is read for every call. Symbols, line
+numbers, tests, and reasons other than those from messages, file names and merges are left out. A connection
+is shown only if the remaining reasons would be enough for it. A group is left out if code was read for
+one of its commits, because its label and members can come from code.
+
+**Paths** in questions are compared with stored names. They are never opened.
+
+| Guarantee | Tests in `tests/integration/test_mcp_index.py` |
+|---|---|
+| Connecting and asking never makes, updates or upgrades an index | `test_nothing_is_indexed_for_a_client`, `test_an_old_index_is_used_as_it_is`, `test_an_old_database_is_not_upgraded`, `test_reading_cannot_change_the_database` |
+| Answers are what changed in git | `test_details_are_what_changed`, `test_the_history_of_a_file_and_a_symbol` |
+| Withdrawn permissions count at once | `test_history_access_is_needed_for_every_answer`, `test_nothing_from_code_after_its_permission_was_withdrawn` |
+| Repositories are separate | `test_repositories_are_separate` |
+| Answers are bounded, and pages are complete | `test_large_answers_are_pages` |
+| Text from a repository stays data; no source text, emails or full messages | `test_text_from_the_repository_is_only_data` |
+
+On the Click index above, an answer takes 25 to 110 ms, median of five.
+
 ## Backups and upgrades
 
 `storage/backup.py` uses SQLite's backup function, so that a copy includes what is still in the `-wal` file.
@@ -365,7 +400,7 @@ writer:
 - `approved/` appears only when no question is open and the range, read from git again, is
   complete and unchanged. A shallow clone or a missing file list blocks approval.
 - No MCP tool can approve, answer or give consent. An agent changes two files, in one run.
-- `changeplus mcp` offers only the three read-only tools. The two release tools need
+- Every tool of `changeplus mcp` only reads. The two release tools need
   `--release-host`, which accepts only the tested hosts in `ReleaseHost`: today, Claude Code. The
   consent text names the host and its provider from that table. To add a host, test its whole
   release workflow first, then add it there.

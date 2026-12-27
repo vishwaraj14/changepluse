@@ -61,7 +61,9 @@ can offer more repositories with `allowed_repos` in ChangePlus's `config.toml`; 
 - Codex receives commit SHAs, the first lines of messages, author names, dates, file names and
   line counts. It sends them to its AI provider: OpenAI, unless you set up another one.
 - It receives no source files, author email addresses or full messages. Recognizable secrets are removed.
-- All three tools only read. Codex's own approval settings stay as they are.
+- If you allowed reading source code and made an index, it can also receive names and line numbers of
+  functions, classes and tests.
+- Every tool only reads. Codex's own approval settings stay as they are.
 - The release wording tools do not exist here. `enabled_tools` is a second lock for that. Release
   notes still work without AI, with `changeplus release` in a terminal.
 
@@ -74,11 +76,12 @@ the example's `command` replaced by a real path:
 |---|---|
 | Server starts from the user file, and from the project file after trusting the project | Passed |
 | Project file is ignored without trust | Passed |
-| Exactly the three tools are offered | Passed |
+| Exactly the three tools of version 0.1.0 are offered | Passed |
 | Each tool, called through Codex's app server, returns the repository's commits | Passed |
 | Started in a subfolder: the right repository | Passed |
 | Repository without permission, and another repository's path | Refused |
 | A model chooses the tools, uses the skill and cites real commits | **Not tested, needs sign-in** |
+| The nine tools that read the [index](../index-search.md), added later | **Not tested in Codex** |
 | IDE extension and ChatGPT desktop app | **Not tested** |
 
 `tests/integration/test_integrations.py` checks the example file and the server on every tested
@@ -88,11 +91,12 @@ git version. It does not start Codex.
 
 In a signed-in Codex, in an allowed project with recent commits:
 
-1. `/mcp` lists `changeplus` with three tools.
+1. `/mcp` lists `changeplus` with twelve tools.
 2. Ask "What did I work on today?", "Summarize my last five commits" and "Show my daily report"
    (run `changeplus daily` first). Codex should call one tool for each.
 3. Check every SHA in the answers with `git show --stat SHA`.
-4. Start Codex in a repository you have not allowed and ask again. The answer should tell you to
+4. Run `changeplus index`, then ask "Which commits changed README.md?".
+5. Start Codex in a repository you have not allowed and ask again. The answer should tell you to
    run `changeplus init`, and list no commits.
 
 ## Remove

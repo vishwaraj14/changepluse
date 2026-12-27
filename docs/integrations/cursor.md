@@ -74,7 +74,9 @@ only the names of these repositories, never another path.
   line counts. It sends them to its own service and to the provider of the model you chose.
 - It receives no source files, author email addresses or full messages from ChangePlus.
   Recognizable secrets are removed.
-- All three tools only read. Cursor's own approval settings stay as they are.
+- If you allowed reading source code and made an index, it can also receive names and line numbers of
+  functions, classes and tests.
+- Every tool only reads. Cursor's own approval settings stay as they are.
 - The release wording tools do not exist here. Release notes still work without AI, with
   `changeplus release` in a terminal.
 
@@ -86,27 +88,29 @@ no account, and the example's two paths replaced by real ones:
 | Check | Result |
 |---|---|
 | Server starts from the project file after approval | Passed |
-| Exactly the three tools are listed | Passed |
+| Exactly the three tools of version 0.1.0 are listed | Passed |
+| The nine tools that read the [index](../index-search.md), added later | **Not tested in Cursor** |
 | `${workspaceFolder}` is filled in by `mcp list-tools` | **No** |
 | Cursor calls a tool | **Not tested, needs sign-in** |
 | A model chooses the tools, uses the rule and skill, and cites real commits | **Not tested, needs sign-in** |
 | Desktop app | **Not tested** |
 
 `tests/integration/test_integrations.py` starts the server with the example's arguments on every
-tested git version. There, all three tools answer with real commits, and repositories without
+tested git version. There, the tools answer with real commits, and repositories without
 permission are refused. It does not start Cursor.
 
 ## Finish the verification
 
 In a signed-in Cursor, in an allowed project with recent commits:
 
-1. The MCP settings list `changeplus` with three tools.
+1. The MCP settings list `changeplus` with twelve tools.
 2. Ask "What did I work on today?", "Summarize my last five commits" and "Show my daily report"
    (run `changeplus daily` first). Cursor should call one tool for each.
 3. Check every SHA in the answers with `git show --stat SHA`.
-4. Point `--repo` to a repository you have not allowed and ask again. The answer should tell you
+4. Run `changeplus index`, then ask "Which commits changed README.md?".
+5. Point `--repo` to a repository you have not allowed and ask again. The answer should tell you
    to run `changeplus init`, and list no commits.
-5. Try `${workspaceFolder}` as the path. If the server starts, Cursor filled it in. Check with two
+6. Try `${workspaceFolder}` as the path. If the server starts, Cursor filled it in. Check with two
    projects that each gets its own repository.
 
 ## Remove

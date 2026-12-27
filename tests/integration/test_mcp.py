@@ -22,6 +22,11 @@ from tests.security.conftest import Lab, allow
 
 NOW = datetime(2026, 12, 1, 12, 0, tzinfo=UTC)
 TOOLS = {"get_activity_summary", "list_recent_activity", "get_daily_report"}
+INDEX_TOOLS = {
+    "get_index_status", "get_repository_overview", "search_history", "get_commit_details",
+    "get_code_history", "get_related_tests", "get_related_commits", "get_related_files",
+    "list_feature_groups",
+}  # fmt: skip
 RELEASE_TOOLS = {"get_release_evidence", "save_release_draft"}
 PLUGIN = Path(__file__).parents[2] / "plugins/claude-code"
 
@@ -66,7 +71,8 @@ def test_only_one_tool_writes(lab: Lab, host: ReleaseHost | None) -> None:
     async def go() -> None:
         async with Client(server) as client:
             tools = (await client.list_tools()).tools
-            assert {t.name for t in tools} == TOOLS | (RELEASE_TOOLS if host else set())
+            expected = TOOLS | INDEX_TOOLS | (RELEASE_TOOLS if host else set())
+            assert {t.name for t in tools} == expected
             for tool in tools:
                 assert tool.annotations is not None
                 assert tool.annotations.read_only_hint is (tool.name != "save_release_draft")
@@ -186,6 +192,9 @@ def test_plugin_matches_the_server() -> None:
     skill = (PLUGIN / "skills/daily-summary/SKILL.md").read_text()
     assert set(re.findall(r"mcp__plugin_changeplus_changeplus__(\w+)", skill)) == TOOLS
     assert set(re.findall(r"`((?:get|list)_\w+)`", skill)) <= TOOLS
+    history = (PLUGIN / "skills/repository-history/SKILL.md").read_text()
+    assert set(re.findall(r"mcp__plugin_changeplus_changeplus__(\w+)", history)) == INDEX_TOOLS
+    assert set(re.findall(r"`((?:get|list|search)_\w+)`", history)) == INDEX_TOOLS
     release = (PLUGIN / "skills/release-notes/SKILL.md").read_text()
     tools = set(re.findall(r"mcp__plugin_changeplus_changeplus__(\w+)", release))
     assert tools == RELEASE_TOOLS

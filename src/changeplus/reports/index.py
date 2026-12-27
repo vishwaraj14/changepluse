@@ -11,7 +11,7 @@ _SHOWN = 5
 _REFRESH = "Run changeplus index to update it."
 
 
-def _condition(branch: BranchState) -> str:
+def condition(branch: BranchState) -> str:
     if branch.gone:
         return "no longer in git"
     if branch.indexed < branch.total:
@@ -44,7 +44,7 @@ def state_markdown(state: IndexState) -> str:
     for branch in state.branches:
         here = " (checked out)" if branch.current else ""
         lines.append(f"- **{escape(branch.name)}**{here}: {plural(branch.indexed, 'commit')}, "
-                     f"{_condition(branch)}")  # fmt: skip
+                     f"{condition(branch)}")  # fmt: skip
     if not state.branches:
         lines.append("There are no commits yet.")
     parts = [
@@ -125,7 +125,7 @@ def _commit_lines(commit: IndexedCommit) -> list[str]:
 
 
 def _notes(result: IndexSearch) -> list[str]:
-    notes = [f"The index of {escape(b.name)} is {_condition(b)}. {_REFRESH}"
+    notes = [f"The index of {escape(b.name)} is {condition(b)}. {_REFRESH}"
              for b in result.branches if not b.fresh]  # fmt: skip
     if not result.code_allowed:
         notes.append("Functions, classes and tests are not searched or shown, because you have not "

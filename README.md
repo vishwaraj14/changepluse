@@ -126,8 +126,13 @@ Read more: [daily reports, standups and search](docs/daily-reports.md) ·
 ## Use it from an AI coding assistant
 
 `changeplus mcp` is a local [MCP](https://modelcontextprotocol.io/) server. Your assistant can then
-answer "What did I work on today?" or "What changed since v1.0?" from your real commits. It offers
-three read-only tools and only the repositories you allowed.
+answer "What did I work on today?" or "What changed since v1.0?" from your real commits. Its
+tools read only the repositories you allowed. They change nothing, with one exception in Claude Code: it can save
+draft wording for a release that you agreed to share.
+
+After [`changeplus index`](docs/index-search.md) it can also answer "Who changed this function?", "Which
+tests use this file?" and "What else belongs to this commit?", with the commits and the reasons. See
+[questions about the index](docs/index-search.md#from-an-ai-coding-assistant).
 
 | Assistant | Status | Tested |
 |---|---|---|
@@ -142,7 +147,8 @@ three read-only tools and only the repositories you allowed.
   computer. They do not contact any service and need no account.
 - **An AI assistant is different.** If you connect one, it sends what ChangePlus gives it to its
   AI provider: commit SHAs, the first lines of messages, author names, dates, file names and line
-  counts. This is optional.
+  counts. If you also allowed reading source code and made an index, it can get the names and line numbers of
+  functions, classes and tests too. This is optional.
 - **Full commit messages** are given to an assistant only after you allow it in a terminal, for one
   release at a time. This works only with Claude Code.
 - **Source text and authors' email addresses are left out** of reports and of what assistants get.

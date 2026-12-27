@@ -78,7 +78,7 @@ jobs:
           changeplus index
           changeplus search --indexed login
           changeplus release --base v1.0 --head v1.1 --audience customer
-      - name: The command of version 0.1.0
+      - name: The command of version 0.1.0 (this package is not published)
         run: |
           uv build compat/changepulse-dev --out-dir dist
           uv venv "$RUNNER_TEMP/compat"

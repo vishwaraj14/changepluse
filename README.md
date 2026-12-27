@@ -85,7 +85,7 @@ You need Linux, git and [uv](https://docs.astral.sh/uv/getting-started/installat
 provides Python if you do not have version 3.11 or later.
 
 ```sh
-uv tool install changeplus-dev
+uv tool install "changeplus-dev[code-intelligence]"
 changeplus --version
 ```
 
@@ -93,6 +93,7 @@ The package is called `changeplus-dev`; the command is `changeplus`.
 
 If `changeplus` is not found, run `uv tool update-shell` and open a new terminal. The
 [installation guide](docs/installation.md) covers pip, installing from source, updating and removing.
+If you have version 0.1.0, follow [Upgrading](docs/upgrading.md).
 
 ## Your first report
 

@@ -17,6 +17,7 @@ def test_the_forwarding_package_has_the_same_version() -> None:
     old = tomllib.loads((ROOT / "compat/changepulse-dev/pyproject.toml").read_text())["project"]
     assert (new["name"], old["name"]) == ("changeplus-dev", "changepulse-dev")
     assert old["version"] == new["version"]
+    assert old["classifiers"] == ["Private :: Do Not Upload"], "only changeplus-dev is published"
     assert old["dependencies"] == [f"changeplus-dev>={new['version']}"]
     extra = old["optional-dependencies"]["code-intelligence"]
     assert extra == [f"changeplus-dev[code-intelligence]>={new['version']}"]

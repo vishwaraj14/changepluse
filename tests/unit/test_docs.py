@@ -61,8 +61,8 @@ def test_the_product_has_one_name() -> None:
     """The names of 0.1.0's package, command and folders stay only where its users need them."""
     needed = {
         ".github/workflows/ci.yml": "tests the compatibility package",
-        ".github/workflows/publish.yml": "publishes the compatibility package",
         "CHANGELOG.md": "how to upgrade from 0.1.0, and where 0.1.0 is",
+        "docs/upgrading.md": "how to upgrade from 0.1.0",
         "compat/changepulse-dev/README.md": "the compatibility package",
         "compat/changepulse-dev/pyproject.toml": "the compatibility package",
         "compat/changepulse-dev/src/changepulse/__main__.py": "the compatibility package",

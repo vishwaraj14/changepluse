@@ -8,7 +8,7 @@ from changeplus.cli.main import main as changeplus
 
 _HINT = (
     "This command still works, and starts ChangePlus. To switch to the current package, run:\n"
-    "  uv tool uninstall changepulse-dev && uv tool install changeplus-dev\n"
+    "  uv tool uninstall changepulse-dev && uv tool install 'changeplus-dev[code-intelligence]'\n"
 )
 
 

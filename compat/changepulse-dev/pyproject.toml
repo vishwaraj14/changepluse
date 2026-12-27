@@ -1,5 +1,5 @@
-# For people who have version 0.1.0. It only installs changeplus-dev and forwards to it, so that
-# `uv tool upgrade changepulse-dev` and settings that start `changepulse mcp` keep working.
+# NOT PUBLISHED: the distribution of ChangePlus is changeplus-dev. PyPI refuses packages with the
+# "Private ::" classifier below. This one installs changeplus-dev and forwards the 0.1.0 command to it.
 [build-system]
 requires = ["hatchling>=1.24"]
 build-backend = "hatchling.build"
@@ -7,10 +7,11 @@ build-backend = "hatchling.build"
 [project]
 name = "changepulse-dev"
 version = "0.2.0.dev0"
-description = "Compatibility package for users of ChangePlus 0.1.0. New users install changeplus-dev."
+description = "Compatibility package for ChangePlus 0.1.0, not published. Install changeplus-dev."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
+classifiers = ["Private :: Do Not Upload"]
 authors = [{ name = "ChangePlus contributors" }]
 dependencies = ["changeplus-dev>=0.2.0.dev0"]
 

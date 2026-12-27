@@ -9,7 +9,7 @@ Changes that users of ChangePlus will notice. The format follows
 
 ```sh
 uv tool uninstall changepulse-dev
-uv tool install changeplus-dev
+uv tool install "changeplus-dev[code-intelligence]"
 changeplus summary
 ```
 
@@ -17,8 +17,8 @@ changeplus summary
   as before.
 - The first command copies your settings, permissions, history and reports to the new folders, and keeps
   a backup of the database. The old folders are not deleted. `migrate` shows what was done.
-- Scripts and assistants that start the 0.1.0 command can stay as they are if you upgrade that package instead.
-  [Details, and how to go back](compat/changepulse-dev/README.md).
+- `uv tool upgrade` does not do this, because `changeplus-dev` is a new package. Change scripts and assistants that
+  start the 0.1.0 command to `changeplus`. [Details, and how to go back](docs/upgrading.md).
 - In Claude Code, install the [plugin](plugins/claude-code/README.md#install). If you allowed its tools by name,
   allow them again under `mcp__plugin_changeplus_changeplus__`.
 - In JSON reports, `generator.name` is `changeplus`.

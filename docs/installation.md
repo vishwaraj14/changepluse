@@ -15,20 +15,15 @@ An internet connection is needed once, to download the Python packages that Chan
 ## Install with uv
 
 ```sh
-uv tool install changeplus-dev
+uv tool install "changeplus-dev[code-intelligence]"
 changeplus --version
 ```
 
 uv installs it with its dependencies in an environment of its own. If the command is not found, run
 `uv tool update-shell` and open a new terminal.
 
-To also see [which functions and classes changed](code-changes.md), install the parsers with it:
-
-```sh
-uv tool install "changeplus-dev[code-intelligence]"
-```
-
-Everything else works without them.
+`[code-intelligence]` adds the parsers that show [which functions and classes changed](code-changes.md). Without it,
+everything else works.
 
 ## Install with pip
 
@@ -36,7 +31,7 @@ Use a virtual environment:
 
 ```sh
 python3 -m venv ~/.venvs/changeplus
-~/.venvs/changeplus/bin/pip install changeplus-dev
+~/.venvs/changeplus/bin/pip install "changeplus-dev[code-intelligence]"
 ~/.venvs/changeplus/bin/changeplus --version
 ```
 
@@ -48,12 +43,12 @@ Then use the full path, or add `~/.venvs/changeplus/bin` to your `PATH`.
 git clone https://github.com/vishwaraj14/changepluse.git
 cd changepluse
 uv build
-uv tool install dist/changeplus_dev-*.whl
+uv tool install "$(ls dist/changeplus_dev-*.whl)[code-intelligence]"
 ```
 
 ## Upgrade from version 0.1.0
 
-Follow the [upgrade steps](../CHANGELOG.md#upgrade-from-010). Your settings, permissions, history and reports are
+`changeplus-dev` is a new package, so `uv tool upgrade` is not enough: follow the [upgrade steps](upgrading.md). Your settings, permissions, history and reports are
 copied by the first command, and nothing is deleted.
 
 ## Allow a repository and make a report

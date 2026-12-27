@@ -184,7 +184,7 @@ old folders, read-only ─► temporary folder next to the new one ─► checks
 - A permissions file that other users could write is refused, not copied.
 - A small JSON file in the data folder records the time, the rows and the backup.
 
-The command of version 0.1.0 is a package of its own, in `compat/`. It is not part of `changeplus-dev`,
+The command of version 0.1.0 is a package of its own, in `compat/`, and is not published. It is not part of `changeplus-dev`,
 because uv refuses to install a tool whose command another tool already has.
 
 ## Changed functions and classes

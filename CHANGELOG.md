@@ -54,6 +54,11 @@ changeplus summary
 - `init --code`: a separate permission for reading source code. Repositories you allowed before keep
   their access to commits only.
 
+- Documentation: a [command reference](docs/cli.md), the [MCP server](docs/mcp.md),
+  [privacy and security](docs/privacy.md), [troubleshooting](docs/troubleshooting.md) and
+  [benchmarks](docs/benchmarks.md), which also say where plain Git is the better choice.
+- Python 3.14 and 3.15 are tested.
+
 ### Good to know
 
 - The database gets new tables for the index the first time this version uses it. Reports are not changed.

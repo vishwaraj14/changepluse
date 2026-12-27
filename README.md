@@ -2,22 +2,38 @@
 
 **Your development history, made useful.**
 
-ChangePlus turns your Git history into daily summaries, standup updates and release notes. It is
-a command-line tool that runs on your computer, reads only the repositories you allow, and never
-changes them.
+ChangePlus turns your Git history into daily summaries, standup updates and release notes, and answers questions about
+it: who changed a function, which tests use a file, which commits belong together. It is a command-line tool, a
+[plugin for Claude Code](plugins/claude-code/README.md) and an [MCP server](docs/mcp.md).
 
-- **Daily development summaries** of what is new since the last report
-- **Standup updates** with today's work and the last active day before it
-- **Summaries of any period or range**: a day, a week, or everything between two versions
-- **Changed functions and classes** of a commit, for Python, JavaScript and TypeScript (optional)
-- **Commit search** across the days you have reported, or a [whole branch](docs/index-search.md) with its
-  files, functions and tests
-- **Release notes your customers can read**, checked and approved by you
-- **Technical changelogs** that list every commit of a release once
-- **Answers in your AI coding assistant**, through a local MCP server
+**It is local-first.** It runs on your computer, reads only the repositories you allow, never changes them, and needs
+no account. It has no AI model of its own: reports are made from Git's records by fixed rules. If you want, your own
+AI assistant can use it as a source of evidence.
+
+- **Reports:** [daily summaries](docs/daily-reports.md) of what is new, standup updates, any period or range
+- **Code:** the [functions, classes and tests](docs/code-changes.md) behind a commit, for Python, JavaScript and
+  TypeScript
+- **History:** a [local index](docs/index-search.md) of everything a branch changed, and groups of related commits
+- **Releases:** [notes your readers understand](docs/release-notes.md), and a changelog with every commit, approved
+  by you
 
 > **Status: early development, tested on Linux.** See
 > [what works today](#what-works-today).
+
+## Why not just `git log`?
+
+Git has all the facts, and for a single question it is hard to beat. In our [benchmarks](docs/benchmarks.md), `git log`
+answered most questions just as well and many times faster, if you know the right command. ChangePlus is for what Git
+leaves to you:
+
+| | Plain Git | ChangePlus |
+|---|---|---|
+| "What is new since my last report?" | You remember where you stopped | It remembers |
+| Which functions and methods a commit changed | You read the diff | Listed by name, with line numbers |
+| Which tests use the changed code | You search for imports | Listed, with the line that shows it |
+| Commits of one piece of work | You search for words | Grouped, with the reason for each connection |
+| Release notes | You write them | A draft from evidence, questions for what Git cannot know, and your approval |
+| What an AI assistant may see | Everything its commands can reach | From ChangePlus: only allowed repositories, without source text or email addresses |
 
 ## What you get
 
@@ -115,21 +131,13 @@ afterwards.
 | `changeplus mcp` | Serves the allowed repositories to an AI coding assistant |
 
 The reporting commands accept `--format json`. Most accept `--author me` for only your commits and
-`--all` for every repository you allowed. `changeplus COMMAND --help` lists all options.
-
-Read more: [daily reports, standups and search](docs/daily-reports.md) ·
-[release notes and changelogs](docs/release-notes.md)
+`--all` for every repository you allowed. The [command reference](docs/cli.md) has all options and settings.
 
 ## Use it from an AI coding assistant
 
-`changeplus mcp` is a local [MCP](https://modelcontextprotocol.io/) server. Your assistant can then
-answer "What did I work on today?" or "What changed since v1.0?" from your real commits. Its
-tools read only the repositories you allowed. They change nothing, with one exception in Claude Code: it can save
-draft wording for a release that you agreed to share.
-
-After [`changeplus index`](docs/index-search.md) it can also answer "Who changed this function?", "Which
-tests use this file?" and "What else belongs to this commit?", with the commits and the reasons. See
-[questions about the index](docs/index-search.md#from-an-ai-coding-assistant).
+`changeplus mcp` is a local [MCP server](docs/mcp.md). Your assistant asks it "What did I work on today?" or "Who
+changed this function?", gets commits, files and reasons, and writes the answer with SHAs that you can check. The tools
+only read, with one exception in Claude Code: it can save draft wording for a release that you agreed to share.
 
 In Claude Code, with ChangePlus installed:
 
@@ -147,21 +155,16 @@ claude plugin install changeplus@changeplus
 
 ## Privacy
 
-- **The command line works locally.** ChangePlus's own commands read Git and write files on your
-  computer. They do not contact any service and need no account.
-- **An AI assistant is different.** If you connect one, it sends what ChangePlus gives it to its
-  AI provider: commit SHAs, the first lines of messages, author names, dates, file names and line
-  counts. If you also allowed reading source code and made an index, it can get the names and line numbers of
-  functions, classes and tests too. This is optional.
-- **Full commit messages** are given to an assistant only after you allow it in a terminal, for one
-  release at a time. This works only with Claude Code.
-- **Source text and authors' email addresses are left out** of reports and of what assistants get.
-- **Source code is read only if you allow it** with `changeplus init --code`, a separate permission.
-  ChangePlus then finds the names and line numbers of changed functions and of tests that use them, on
-  your computer. It does
-  not store or show the code.
-- Recognizable secrets are removed from commit messages. Anything else someone typed there, such as
-  a customer's name or address, stays. Read a report before you share it.
+- **Nothing leaves your computer through ChangePlus.** Its commands open no network connection.
+- **You decide for each repository,** and separately for [source code](docs/privacy.md#permissions). Source code is
+  read to find names and line numbers. It is not stored or shown.
+- **An AI assistant is different.** If you connect one, it sends what ChangePlus gives it to its provider: SHAs, first
+  lines of messages, author names, dates, file names and line counts, and names of functions and tests if you allowed
+  source code. Full messages only for a release that you share.
+- Recognizable secrets are removed from messages. Anything else someone typed there stays. Read a report before you
+  share it.
+
+[Privacy and security](docs/privacy.md) says what is stored where, and how to delete it.
 
 ## What works today
 
@@ -171,22 +174,26 @@ claude plugin install changeplus@changeplus
 | **Partially verified** | Codex and Cursor, as described above |
 | **Not yet supported** | Windows (opening a repository is refused), macOS (never tested), uncommitted work, SHA-256 repositories |
 
-ChangePlus reports what commit messages say and, if you allow it, where the code changed. Groups of commits and related tests are suggestions with reasons. It does
-not check what the code does, and commit
-dates can be set by anyone. The [limitations](docs/limitations.md) are worth reading before you
-rely on a report.
+ChangePlus reports what commit messages say and, if you allow it, where the code changed. Groups of commits and
+related tests are suggestions with reasons. It does not check what the code does, and commit dates can be set by
+anyone. The [limitations](docs/limitations.md) are worth reading before you rely on a report.
 
 ## Documentation
 
-- [Getting started](docs/getting-started.md) with the demo project
-- [Installation](docs/installation.md)
-- [Daily reports, standups and search](docs/daily-reports.md)
-- [Changed functions and classes](docs/code-changes.md)
-- [The index: search everything a branch changed](docs/index-search.md)
-- [Release notes and changelogs](docs/release-notes.md)
-- [Limitations](docs/limitations.md)
-- [Architecture](docs/architecture.md): how it works, and which tests check each guarantee
-- [Changelog](CHANGELOG.md)
+**Start:** [Getting started](docs/getting-started.md) with a demo project · [Installation](docs/installation.md) ·
+[Troubleshooting](docs/troubleshooting.md)
+
+**Use:** [Daily reports, standups and search](docs/daily-reports.md) ·
+[Changed functions and classes](docs/code-changes.md) · [The index](docs/index-search.md) ·
+[Release notes](docs/release-notes.md) · [Command reference](docs/cli.md)
+
+**With an AI assistant:** [Claude Code plugin](plugins/claude-code/README.md) · [MCP server](docs/mcp.md) ·
+[Codex](docs/integrations/codex.md) · [Cursor](docs/integrations/cursor.md)
+
+**Before you rely on it:** [Privacy and security](docs/privacy.md) · [Limitations](docs/limitations.md) ·
+[Benchmarks](docs/benchmarks.md) · [Architecture](docs/architecture.md)
+
+[Changelog](CHANGELOG.md)
 
 ## Contributing
 

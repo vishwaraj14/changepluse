@@ -6,6 +6,10 @@ import re
 from pathlib import Path
 
 import pytest
+from typer.testing import CliRunner
+
+from changeplus.cli.main import app
+from changeplus.config.settings import _USER_SCHEMA
 
 ROOT = Path(__file__).parents[2]
 PAGES = sorted(
@@ -78,3 +82,32 @@ def test_the_product_has_one_name() -> None:
 
 def test_all_pages_are_found() -> None:
     assert {"README.md", "limitations.md", "codex.md"} <= {page.name for page in PAGES}
+
+
+def test_every_command_and_option_is_in_the_reference() -> None:
+    page = (ROOT / "docs/cli.md").read_text()
+    shared = page.split("## Options that many commands have")[1].split("\n## ")[0]
+    real, written = {"--version"}, set(re.findall(r"--[a-z][a-z-]+", page))
+    for command in app.registered_commands:
+        assert command.callback
+        name = command.name or command.callback.__name__
+        section = page.split(f"\n## {name}\n")[1].split("\n## ")[0]
+        help_text = CliRunner().invoke(app, [name, "--help"], env={"COLUMNS": "200"}).stdout
+        options = set(re.findall(r"--[a-z][a-z-]+", re.sub(r"\x1b\[[0-9;]*m", "", help_text)))
+        missing = {o for o in options - {"--help"} if o not in section and o not in shared}
+        assert not missing, (name, missing)
+        real |= options
+    assert written <= real
+
+
+def test_every_tool_and_setting_is_in_the_reference() -> None:
+    tools = set(re.findall(r"^\| `(\w+)` \|", (ROOT / "docs/mcp.md").read_text(), flags=re.M))
+    server = (ROOT / "src/changeplus/mcp").glob("*.py")
+    code = "".join(f.read_text() for f in server)
+    named = {t for t in tools if re.match(r"(get|list|search|save)_", t)}
+    assert len(named) == 14
+    assert all(re.search(rf"\bdef {t}\(", code) for t in named)
+    page = (ROOT / "docs/cli.md").read_text()
+    for table, keys in _USER_SCHEMA.items():
+        assert table in page
+        assert all(key in page for key in keys or ())

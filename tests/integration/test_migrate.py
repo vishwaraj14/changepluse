@@ -13,6 +13,7 @@ from collections.abc import Callable
 from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
@@ -370,6 +371,35 @@ def test_the_old_repository_settings_file_still_works(tmp_path: Path) -> None:
     assert load_repo_config(tmp_path).labels == ("old",)
     (tmp_path / ".changeplus.toml").write_text('labels = ["new"]\n')
     assert load_repo_config(tmp_path).labels == ("new",)
+
+
+@pytest.mark.parametrize("fails", [False, True])
+def test_one_folder_for_settings_and_data(
+    lab: Lab, monkeypatch: pytest.MonkeyPatch, fails: bool
+) -> None:
+    """As on macOS. Nothing may be left out, and a problem may leave nothing half-done."""
+    old, new = (Paths(lab.tmp / f"App Support/{n}", lab.tmp / f"App Support/{n}")
+                for n in ("changepulse", "changeplus"))  # fmt: skip
+    old.data_dir.mkdir(parents=True, mode=0o700)
+    repo = lab.repo()
+    allow(old, repo)
+    old.config_file.write_text('[report]\nauthor = "Ada"\n')
+    run_daily(DailyRequest(repo), paths=old, git=lab.git_path)
+    old.database_file.rename(old.data_dir / "changepulse.db")
+    if fails:
+        monkeypatch.setattr(module, "_copy_database", Mock(side_effect=OSError("disk")))
+        with pytest.raises(StorageError, match="disk"):
+            migrate(old, new, now=NOW)
+        assert [p.name for p in new.data_dir.parent.iterdir()] == ["changepulse"]
+        return
+    done = migrate(old, new, now=NOW)
+    assert (done.settings_from, done.data_from) == (old.config_dir, old.data_dir)
+    assert done.backup is not None
+    assert done.backup.exists()
+    assert new.config_file.read_text() == old.config_file.read_text()
+    assert history_access_granted(new.permissions_file, repo)
+    assert len(list_reports(repo, paths=new, settings=Settings(), git=lab.git_path)) == 1
+    assert not migrate(old, new, now=NOW).happened
 
 
 def test_no_help_text_has_another_product_name(shell: Shell) -> None:  # noqa: F811

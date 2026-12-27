@@ -28,7 +28,12 @@ def _limit() -> None:
     ):
         _, hard = resource.getrlimit(what)
         limit = most if hard == resource.RLIM_INFINITY else min(most, hard)
-        resource.setrlimit(what, (limit, limit))
+        try:
+            resource.setrlimit(what, (limit, limit))
+        except (OSError, ValueError):
+            # macOS counts reserved addresses too and can refuse this one. The time limit remains.
+            if what != resource.RLIMIT_AS or sys.platform.startswith("linux"):
+                raise
 
 
 def main() -> None:

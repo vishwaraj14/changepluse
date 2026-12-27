@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import resource
 import subprocess
 import sys
 
@@ -166,6 +167,25 @@ def test_many_bad_files_do_not_take_forever() -> None:
 def test_too_many_symbols() -> None:
     many = Source("python", b"def f(): pass\n" * (MAX_SYMBOLS + 1))
     assert parse_all([many, GOOD])[0] == "too_many_symbols"
+
+
+def test_a_refused_memory_limit_is_accepted_only_outside_linux(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    asked: list[int] = []
+
+    def refuse_memory(what: int, limits: tuple[int, int]) -> None:
+        asked.append(what)
+        if what == resource.RLIMIT_AS:
+            raise ValueError("current limit exceeds maximum limit")
+
+    monkeypatch.setattr(resource, "setrlimit", refuse_memory)
+    with pytest.raises(ValueError, match="maximum limit"):
+        worker._limit()
+    monkeypatch.setattr(sys, "platform", "darwin")
+    asked.clear()
+    worker._limit()
+    assert asked == [resource.RLIMIT_AS, resource.RLIMIT_CORE, resource.RLIMIT_FSIZE]
 
 
 def test_the_process_is_limited_and_inherits_nothing(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -38,28 +38,7 @@ settings or your Git configuration.
 If you change something in `plugins/claude-code` or `.claude-plugin`, and have Claude Code, also run
 `claude plugin validate . --strict` and `claude plugin validate plugins/claude-code --strict`.
 
-## Change the version
-
-Everything has one version, and `tests/unit/test_versions.py` fails if a place is forgotten. Claude Code gives
-users a new plugin only when the version changes, so change it for every release, even if only the plugin is
-different.
-
-| File | Value |
-|---|---|
-| `pyproject.toml` | `version` |
-| `pyproject.toml` of the package in `compat/` | `version`, and the version of `changeplus-dev` in both places |
-| `plugins/claude-code/.claude-plugin/plugin.json` | `version` |
-| `.claude-plugin/marketplace.json` | `version` of the plugin |
-| `uv.lock` | Run `uv lock` |
-
-A final version is written the same everywhere: `0.2.0`. Others are not: `0.2.0.dev0` and `0.2.0rc1` in Python
-are `0.2.0-dev.0` and `0.2.0-rc.1` in the two JSON files.
-
-Use the next patch version for corrections, and the next minor version for new features or for changes that
-users have to react to. The package in `compat/` keeps the command of version 0.1.0 working.
-
-Publish the package on PyPI before the plugin reaches the `main` branch: the plugin's users install the package
-first.
+Maintainers: [Releasing](docs/releasing.md) has the steps for a new version.
 
 ## Rules that keep ChangePlus safe
 

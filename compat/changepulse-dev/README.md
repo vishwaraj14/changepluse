@@ -33,5 +33,3 @@ The first command copies what version 0.1.0 kept, and tells you so:
 - **To go back,** run `uv tool uninstall changeplus-dev` and `uv tool install changepulse-dev==0.1.0`. It continues
   where it was when you upgraded. What you did since then is not in it.
 - **Do not use both versions.** Each has its own history after the copy, and they are not merged.
-
-A `.changepulse.toml` file in a repository is still read if there is no `.changeplus.toml`.

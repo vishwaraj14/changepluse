@@ -85,7 +85,13 @@ def migrate(old: Paths, new: Paths, *, now: datetime) -> Migration:
     try:
         # Settings go first: a finished data folder means that everything is done.
         # Without this order, permissions that the user removed later could come back.
-        if not os.path.lexists(new.data_dir):
+        if os.path.lexists(new.data_dir):
+            pass
+        elif new.config_dir == new.data_dir:  # macOS has one folder for both: one step, or nothing
+            if has_settings(old) or has_data(old):
+                copied, result = _copy_data(old, new, now, with_settings=True)
+                settings, data = copied and has_settings(old), copied and has_data(old)
+        else:
             if has_settings(old) and not os.path.lexists(new.config_dir):
                 settings = _copy_settings(old, new)
             if has_data(old):
@@ -129,21 +135,29 @@ def _publish(folder: Path, final: Path) -> bool:
 
 
 def _copy_settings(old: Paths, new: Paths) -> bool:
+    with _staging(new.config_dir) as folder:
+        _copy_settings_into(folder, old)
+        return _publish(folder, new.config_dir)
+
+
+def _copy_settings_into(folder: Path, old: Paths) -> None:
     # Refuses a file that others could have written, so that a copy cannot make it look trusted.
     granted_repositories(old.permissions_file)
-    with _staging(new.config_dir) as folder:
-        for source in (old.config_file, old.permissions_file):
-            if source.exists():
-                follow = source == old.config_file  # may be a link into a dotfiles folder
-                _copy_file(source.resolve() if follow else source, folder / source.name)
-        return _publish(folder, new.config_dir)
+    for source in (old.config_file, old.permissions_file):
+        if source.exists():
+            follow = source == old.config_file  # may be a link into a dotfiles folder
+            _copy_file(source.resolve() if follow else source, folder / source.name)
 
 
 # -- data -----------------------------------------------------------------------------
 
 
-def _copy_data(old: Paths, new: Paths, now: datetime) -> tuple[bool, Migration]:
+def _copy_data(
+    old: Paths, new: Paths, now: datetime, *, with_settings: bool = False
+) -> tuple[bool, Migration]:
     with _staging(new.data_dir) as folder:
+        if with_settings:
+            _copy_settings_into(folder, old)
         backup, rows = None, None
         # The database first: a report's files exist before the database mentions them, so
         # everything it mentions is there when the files are copied.
@@ -166,8 +180,9 @@ def _copy_data(old: Paths, new: Paths, now: datetime) -> tuple[bool, Migration]:
         }  # fmt: skip
         with os.fdopen(os.open(folder / RECORD, _NEW, 0o600), "w", encoding="utf-8") as handle:
             handle.write(json.dumps(record, indent=2) + "\n")
-        done = _publish(folder, new.data_dir)
-    return done, Migration(
+        if not _publish(folder, new.data_dir):
+            return False, Migration()
+    return True, Migration(
         backup=new.data_dir / backup if backup else None, rows=rows, not_copied=tuple(skipped)
     )
 

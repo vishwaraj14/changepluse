@@ -7,8 +7,26 @@ What ChangePlus cannot do, and what its reports do not prove.
 | Platform | Status |
 |---|---|
 | Linux | Tested, with git 2.30.9, 2.34.1, 2.44.4 and 2.56.1 |
-| macOS | Never tested. The files ChangePlus keeps may be less private there. |
+| macOS | Never tested. See [what is known](#macos-and-windows). |
 | Windows | Not supported. Opening a repository is refused. |
+
+Python 3.11 to 3.15 are tested.
+
+### macOS and Windows
+
+We have read the code for these systems and imitated the folders of macOS on Linux, but never run ChangePlus on them.
+
+| | macOS | Windows |
+|---|---|---|
+| Opening a repository | Should work | Refused: the check that you own it does not exist there |
+| Git | A Git from Homebrew should work. Apple's `/usr/bin/git` starts another program, and ChangePlus lets Git start none, so it may fail. | Not tried |
+| Folders | One for settings and data, `~/Library/Application Support/changeplus` | Under `AppData` |
+| Private files | File permissions are set, but access-control lists are not checked | Not protected |
+| Parsing source code | The time limit works. The memory limit may be refused by the system. | No memory limit |
+| Database | No difference known; use a local disk | Not tried |
+| Claude Code plugin | The start script needs only `sh`, which macOS has | Needs `sh`, which Windows does not have |
+
+In WSL on Windows, ChangePlus should work as on Linux. That is not tested either.
 
 ## What reports cover
 
@@ -38,8 +56,8 @@ What ChangePlus cannot do, and what its reports do not prove.
 
 ## The index
 
-- The first index of a long history takes minutes. Very large repositories, with more than about 10,000
-  commits, have not been tried.
+- The first index of a long history takes minutes. The largest one tried has 18,180
+  commits: 20 minutes with source code, 45 seconds without ([benchmarks](benchmarks.md)).
 - A repository that is moved to another folder needs a new index. The old one stays until you delete the
   database.
 - Search looks for text. It does not know that two words mean the same.

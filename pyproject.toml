@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "changeplus-dev"
-version = "0.2.0.dev0"
+version = "0.2.0"
 description = "Daily summaries, code history and release notes from your local Git history, also for AI coding assistants."
 dynamic = ["readme"]
 requires-python = ">=3.11"

@@ -66,7 +66,7 @@ The order matters: the plugin needs the package.
    step right away.
 2. On GitHub: **Actions > Publish to PyPI > Run workflow**, branch `main`. Approve it.
 3. Check it from an empty folder: `uvx --refresh --from "changeplus-dev[code-intelligence]" changeplus --version`
-4. Tag the commit: `git tag -a v0.2.0 -m "ChangePlus 0.2.0"` and `git push origin v0.2.0`. Create a GitHub release
+4. Tag the commit: `git tag -a v0.2.0 -m "ChangePlus 0.2.0"` and `git push origin refs/tags/v0.2.0`. Create a GitHub release
    from the tag with the text of the changelog.
 5. Install the plugin as a user does, with the [commands of its page](../plugins/claude-code/README.md#install).
 

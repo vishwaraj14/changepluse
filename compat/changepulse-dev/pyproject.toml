@@ -6,14 +6,14 @@ build-backend = "hatchling.build"
 
 [project]
 name = "changepulse-dev"
-version = "0.2.0.dev0"
+version = "0.2.0"
 description = "Compatibility package for ChangePlus 0.1.0, not published. Install changeplus-dev."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
 classifiers = ["Private :: Do Not Upload"]
 authors = [{ name = "ChangePlus contributors" }]
-dependencies = ["changeplus-dev>=0.2.0.dev0"]
+dependencies = ["changeplus-dev>=0.2.0"]
 
 [project.urls]
 Homepage = "https://github.com/vishwaraj14/changepluse"
@@ -22,7 +22,7 @@ Homepage = "https://github.com/vishwaraj14/changepluse"
 changepulse = "changepulse.__main__:main"
 
 [project.optional-dependencies]
-code-intelligence = ["changeplus-dev[code-intelligence]>=0.2.0.dev0"]
+code-intelligence = ["changeplus-dev[code-intelligence]>=0.2.0"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/changepulse"]

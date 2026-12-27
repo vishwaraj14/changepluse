@@ -3,7 +3,7 @@
 Changes that users of ChangePlus will notice. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## 0.2.0 (not released)
+## 0.2.0 (2026-12-27)
 
 ### Upgrade from 0.1.0
 

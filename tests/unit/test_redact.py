@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from changepulse.security.redact import MAX_DIAGNOSTIC_CHARS, redact, safe_diagnostic
+from changeplus.security.redact import MAX_DIAGNOSTIC_CHARS, redact, safe_diagnostic
 
 X = "Q7" * 40
 SECRETS = {

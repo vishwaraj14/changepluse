@@ -20,11 +20,11 @@ from typing import Any, ClassVar
 
 import pytest
 
-from changepulse.config.paths import Paths
-from changepulse.config.settings import StorageMode
-from changepulse.models import StorageError
-from changepulse.storage import NullStore, SQLiteStore, open_store
-from changepulse.storage.files._common import check_regular_file
+from changeplus.config.paths import Paths
+from changeplus.config.settings import StorageMode
+from changeplus.models import StorageError
+from changeplus.storage import NullStore, SQLiteStore, open_store
+from changeplus.storage.files._common import check_regular_file
 
 pytestmark = pytest.mark.skipif(os.name != "posix", reason="POSIX file-safety guarantees")
 
@@ -51,12 +51,12 @@ def data(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def db(data: Path) -> Path:
-    return data / "changepulse.db"
+    return data / "changeplus.db"
 
 
 @pytest.fixture
 def victim_db(tmp_path: Path) -> Path:
-    """A SQLite database outside the data folder that ChangePulse must never touch."""
+    """A SQLite database outside the data folder that ChangePlus must never touch."""
     folder = tmp_path / "elsewhere"
     folder.mkdir(mode=0o755)
     path = folder / "other.db"
@@ -91,7 +91,7 @@ KINDS = ["sqlite", "audit"]
 
 def use_folder(kind: str, folder: Path, *, may_tighten: bool, now: datetime) -> None:
     if kind == "sqlite":
-        SQLiteStore.open(folder / "changepulse.db", may_tighten_dir=may_tighten).close()
+        SQLiteStore.open(folder / "changeplus.db", may_tighten_dir=may_tighten).close()
     else:
         NullStore(folder / "audit.jsonl", may_tighten_dir=may_tighten).record_audit(
             now, "cli", "a", "t", {}
@@ -196,7 +196,7 @@ class TestOpenStoreFolderPolicy:
                 assert not default_location and "open to other users" in str(exc)
             assert mode_of(folder) == expect
 
-    def test_default_paths_are_marked_as_chosen_by_changepulse(self) -> None:
+    def test_default_paths_are_marked_as_chosen_by_changeplus(self) -> None:
         assert Paths.default().default_location
         assert not Paths(Path("/c"), Path("/d")).default_location
 
@@ -285,7 +285,7 @@ class TestDatabaseIsNeverRedirected:
 
 
 class SwappingConnection(sqlite3.Connection):
-    """Runs ``swap`` after ChangePulse checked the path and before SQLite opens it."""
+    """Runs ``swap`` after ChangePlus checked the path and before SQLite opens it."""
 
     swap: ClassVar[Callable[[], None]]
 
@@ -394,7 +394,7 @@ class TestRegularDatabaseFiles:
     ) -> None:
         """Closing a second descriptor of a file drops this process's POSIX locks on it.
 
-        ChangePulse therefore never opens an existing database or side file itself.
+        ChangePlus therefore never opens an existing database or side file itself.
         After a store is opened, a transaction of another connection in this process
         must still block another process.
         """

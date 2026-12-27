@@ -1,8 +1,8 @@
 {
   "mcpServers": {
-    "changepulse": {
+    "changeplus": {
       "type": "stdio",
-      "command": "/absolute/path/to/changepulse",
+      "command": "/absolute/path/to/changeplus",
       "args": ["mcp", "--repo", "/absolute/path/to/your/project"]
     }
   }

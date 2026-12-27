@@ -5,13 +5,13 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-from changepulse.storage.db import SQLiteStore, load_migrations, migrate
+from changeplus.storage.db import SQLiteStore, load_migrations, migrate
 
 
 def test_upgrade_from_version_one(tmp_path: Path) -> None:
     folder = tmp_path / "data"
     folder.mkdir(mode=0o700)
-    path = folder / "changepulse.db"
+    path = folder / "changeplus.db"
     conn = sqlite3.connect(path, isolation_level=None)
     migrate(conn, load_migrations()[:1])
     conn.execute("INSERT INTO repositories VALUES (1, '/work/a', 'a', 'sha1', 'x')")
@@ -26,7 +26,7 @@ def test_upgrade_from_version_one(tmp_path: Path) -> None:
     path.chmod(0o600)
     store = SQLiteStore.open(path)
     try:
-        rows = store._read("SELECT sha, first_seen_at, incomplete FROM commits")
+        rows = store.read("SELECT sha, first_seen_at, incomplete FROM commits")
         assert [tuple(r) for r in rows] == [("a" * 40, "seen", "[]")]
         assert store.run_warnings("none") == []
     finally:

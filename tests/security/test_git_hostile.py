@@ -14,10 +14,13 @@ from pathlib import Path
 
 import pytest
 
-from changepulse.collectors.git import LOG_FORMAT, REF_FORMAT, GitRepository
-from changepulse.models import GitError, MissingObjectError
+from changeplus.analysis.languages import CODE_PATHS
+from changeplus.collectors.git import LOG_FORMAT, REF_FORMAT, GitRepository
+from changeplus.collectors.patches import PATCH
+from changeplus.collectors.trees import source_files
+from changeplus.models import GitError, MissingObjectError
 from tests.compat.harness import Listener, write_canary
-from tests.security.conftest import Lab, Snapshot
+from tests.security.conftest import Lab, Snapshot, allow
 
 LOG = ("--no-walk=unsorted", "--stdin", "-z", "--no-mailmap", "--no-color",
        f"--format={LOG_FORMAT}")  # fmt: skip
@@ -329,3 +332,46 @@ def test_path_with_colon_and_spaces(lab: Lab) -> None:
     repo = lab.tmp / "a:b c"
     lab.repo().rename(repo)
     assert len(read_everything(lab.open(repo))["rev-list"].split()) == 3
+
+
+def test_reading_source_code_runs_no_program_and_changes_nothing(
+    lab: Lab, snapshot: Snapshot
+) -> None:
+    repo = lab.repo()
+    for text in ("def f(): pass\n", "def f(): return 1\n"):
+        (repo / "a.py").write_text(text)
+        lab.plain(repo, "add", ".")
+        lab.plain(repo, "commit", "-q", "-m", "code")
+    tip, parent = lab.shas(repo)[:2]
+    blob = lab.plain(repo, "rev-parse", "HEAD:a.py").stdout.decode().strip()
+    markers, _ = _plant_programs(lab, repo)
+    (repo / ".git/info/attributes").write_text("*.py diff=conv filter=f\n")
+    allow(lab.paths, repo, code=True)
+    opened = lab.open(repo, granted=False)
+    before = snapshot(repo)
+    for patch in (opened.run("diff-tree", "--stdin", *PATCH, "--", *CODE_PATHS, shas=[tip]),
+                  opened.run("diff-tree", *PATCH, parent, tip, "--", *CODE_PATHS)):  # fmt: skip
+        assert b"+def f(): return 1\n" in patch.stdout
+        assert not patch.reported_problem
+    assert opened.run("cat-file", "--batch", shas=[blob]).stdout.endswith(b"def f(): return 1\n\n")
+    assert source_files(opened, tip) == {"a.py": blob}
+    assert list(markers.iterdir()) == []
+    assert snapshot(repo) == before
+    lab.plain(repo, "log", "-p", "-1", "--textconv", check=False)
+    lab.plain(repo, "-c", "diff.external=", "log", "-p", "-1", "--textconv", check=False)
+    assert (markers / "textconv").exists(), "control: ordinary git must run the program"
+
+
+def test_listed_source_files(lab: Lab) -> None:
+    """Links, submodules and private files are left out, and unusual names stay whole."""
+    repo = lab.repo()
+    (repo / "deep").mkdir()
+    for name in ("deep/a.py", "deep/two\nlines.ts", "secrets.py", ".env.js", "notes.txt"):
+        (repo / name).write_text("x = 1\n")
+    (repo / "link.py").symlink_to("/etc/passwd")
+    lab.plain(repo, "add", ".")
+    lab.plain(repo, "update-index", "--add", "--cacheinfo", f"160000,{lab.shas(repo)[0]},sub.py")
+    lab.plain(repo, "commit", "-q", "-m", "files")
+    assert set(source_files(lab.open(repo), lab.shas(repo)[0])) == {
+        "deep/a.py", "deep/two\nlines.ts",
+    }  # fmt: skip

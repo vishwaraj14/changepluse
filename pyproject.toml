@@ -3,14 +3,14 @@ requires = ["hatchling>=1.24", "hatch-fancy-pypi-readme>=24.1"]
 build-backend = "hatchling.build"
 
 [project]
-name = "changepulse-dev"
-version = "0.1.0"
-description = "Daily summaries, standup updates and release notes from your local Git history."
+name = "changeplus-dev"
+version = "0.2.0"
+description = "Daily summaries, code history and release notes from your local Git history, also for AI coding assistants."
 dynamic = ["readme"]
 requires-python = ">=3.11"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
-authors = [{ name = "ChangePulse contributors" }]
+authors = [{ name = "ChangePlus contributors" }]
 keywords = ["git", "changelog", "release-notes", "standup", "mcp", "cli"]
 classifiers = [
     "Development Status :: 3 - Alpha",
@@ -20,6 +20,8 @@ classifiers = [
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Operating System :: POSIX :: Linux",
     "Topic :: Software Development :: Version Control :: Git",
 ]
@@ -37,13 +39,21 @@ dependencies = [
 Homepage = "https://github.com/vishwaraj14/changepluse"
 Issues = "https://github.com/vishwaraj14/changepluse/issues"
 Repository = "https://github.com/vishwaraj14/changepluse"
+Documentation = "https://github.com/vishwaraj14/changepluse/tree/main/docs"
 Changelog = "https://github.com/vishwaraj14/changepluse/blob/main/CHANGELOG.md"
 
 [project.scripts]
-changepulse = "changepulse.cli.main:main"
+changeplus = "changeplus.cli.main:main"
 
 [project.optional-dependencies]
+code-intelligence = [         # finds changed functions and classes; everything else works without
+    "tree-sitter>=0.25,<0.28",
+    "tree-sitter-python>=0.25,<0.26",
+    "tree-sitter-javascript>=0.25,<0.26",
+    "tree-sitter-typescript>=0.23.2,<0.24",
+]
 dev = [
+    "changeplus-dev[code-intelligence]",
     "pytest>=8.0",
     "pytest-cov>=5.0",
     "ruff>=0.6",
@@ -60,11 +70,12 @@ pattern = '\]\((?!https?://|#)([^)\s]+)\)'
 replacement = '](https://github.com/vishwaraj14/changepluse/blob/main/\1)'
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/changepulse"]
+packages = ["src/changeplus"]
 
 [tool.hatch.build.targets.sdist]
 include = [
-    "src", "tests", "plugins", "examples", ".agents", "docs", "pyproject.toml", "uv.lock",
+    "src", "tests", "compat", "plugins", "examples", ".agents", ".claude-plugin", "docs",
+    "pyproject.toml", "uv.lock",
     "README.md", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md",
 ]
 
@@ -86,15 +97,16 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"src/changepulse/cli/main.py" = ["PLR0917"]    # Typer turns parameters into options
-"src/changepulse/mcp/server.py" = ["PLR0917"]  # and the MCP SDK into tool arguments
-"src/changepulse/config/settings.py" = ["PLR0912", "PTH111", "PTH117"]
-"src/changepulse/core/dates.py" = ["PTH115"]
+"src/changeplus/cli/main.py" = ["PLR0917"]    # Typer turns parameters into options
+"src/changeplus/mcp/server.py" = ["PLR0917"]  # and the MCP SDK into tool arguments
+"src/changeplus/config/settings.py" = ["PLR0912", "PTH111", "PTH117"]
+"src/changeplus/core/dates.py" = ["PTH115"]
 "tests/**" = ["S101", "S603", "PLR0915", "PLC0415"]
+"benchmarks/**" = ["S603", "S607"]
 "tests/{compat,unit}/**" = ["E501", "PLR0917", "PLR1714", "RUF028", "S311"]
 
 [tool.mypy]
 python_version = "3.11"
 strict = true
 warn_unreachable = true
-files = ["src", "tests"]
+files = ["src", "tests", "compat", "benchmarks"]

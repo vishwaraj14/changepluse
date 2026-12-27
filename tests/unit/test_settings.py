@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from changepulse.config.paths import Paths, repo_key, repo_reports_dir, repo_slug
-from changepulse.config.settings import (
+from changeplus.config.paths import Paths, repo_key, repo_reports_dir, repo_slug
+from changeplus.config.settings import (
     DEFAULT_EVIDENCE_LEVEL,
     MAX_CONFIG_BYTES,
     AIPrivacy,
@@ -20,7 +20,7 @@ from changepulse.config.settings import (
     repo_config_from_mapping,
     settings_from_mapping,
 )
-from changepulse.models import ActivityDateField, ConfigError
+from changeplus.models import ActivityDateField, ConfigError
 
 
 class TestDefaults:
@@ -143,7 +143,7 @@ class TestRepoConfig:
         assert cfg.rules == () and cfg.warnings == ()
 
     def test_valid_rules_and_labels(self, tmp_path: Path) -> None:
-        (tmp_path / ".changepulse.toml").write_text(
+        (tmp_path / ".changeplus.toml").write_text(
             """
 labels = ["payments", "payments", "mobile"]
 
@@ -195,16 +195,16 @@ category = "fix"
         assert cfg.rules == () and len(cfg.warnings) == 1
 
     def test_malformed_file_is_a_warning_not_an_error(self, tmp_path: Path) -> None:
-        (tmp_path / ".changepulse.toml").write_text("rules = [", encoding="utf-8")
+        (tmp_path / ".changeplus.toml").write_text("rules = [", encoding="utf-8")
         cfg = load_repo_config(tmp_path)
-        assert cfg.rules == () and "ignored .changepulse.toml" in cfg.warnings[0]
+        assert cfg.rules == () and "ignored .changeplus.toml" in cfg.warnings[0]
 
     def test_symlink_is_not_followed(self, tmp_path: Path) -> None:
         secret = tmp_path / "outside.toml"
         secret.write_text('labels = ["from-outside"]', encoding="utf-8")
         repo = tmp_path / "repo"
         repo.mkdir()
-        (repo / ".changepulse.toml").symlink_to(secret)
+        (repo / ".changeplus.toml").symlink_to(secret)
         cfg = load_repo_config(repo)
         assert cfg.labels == () and "symbolic link" in cfg.warnings[0]
 
@@ -213,7 +213,7 @@ category = "fix"
         assert len(cfg.rules) == 500 and any("first 500" in w for w in cfg.warnings)
 
     def test_reading_does_not_modify_repository(self, tmp_path: Path) -> None:
-        cfg_file = tmp_path / ".changepulse.toml"
+        cfg_file = tmp_path / ".changeplus.toml"
         cfg_file.write_text('labels = ["a"]', encoding="utf-8")
         before = sorted((p.name, p.stat().st_mtime_ns) for p in tmp_path.iterdir())
         load_repo_config(tmp_path)
@@ -224,12 +224,12 @@ class TestPaths:
     def test_layout(self, tmp_path: Path) -> None:
         paths = Paths(config_dir=tmp_path / "cfg", data_dir=tmp_path / "data")
         assert paths.config_file == tmp_path / "cfg" / "config.toml"
-        assert paths.database_file == tmp_path / "data" / "changepulse.db"
+        assert paths.database_file == tmp_path / "data" / "changeplus.db"
         assert paths.reports_dir == tmp_path / "data" / "reports"
 
     def test_default_uses_platform_folders(self) -> None:
         paths = Paths.default()
-        assert paths.config_dir.name == "changepulse" and paths.data_dir.name == "changepulse"
+        assert paths.config_dir.name == "changeplus" and paths.data_dir.name == "changeplus"
 
     def test_repo_key_is_stable_and_distinct(self) -> None:
         assert repo_key("/work/app") == repo_key("/work/app")

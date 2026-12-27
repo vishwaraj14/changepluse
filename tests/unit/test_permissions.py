@@ -6,12 +6,14 @@ from pathlib import Path
 
 import pytest
 
-from changepulse.config.permissions import (
+from changeplus.config.permissions import (
+    code_access_granted,
     granted_repositories,
     history_access_granted,
+    set_code_access,
     set_history_access,
 )
-from changepulse.models import ConfigError
+from changeplus.models import ConfigError
 
 ROOT = Path("/work/project")
 
@@ -86,3 +88,31 @@ def test_a_file_that_is_not_understood_is_never_rewritten(tmp_path: Path, text: 
 def test_unprintable_path_is_refused(tmp_path: Path) -> None:
     with pytest.raises(ConfigError):
         set_history_access(tmp_path / "p.toml", Path("/work/a\nb"), allowed=True)
+
+
+def test_source_code_is_a_separate_permission(tmp_path: Path) -> None:
+    file = write(tmp_path, entry("true"))  # written by 0.1.0
+    assert history_access_granted(file, ROOT)
+    assert not code_access_granted(file, ROOT)
+    assert not code_access_granted(write(tmp_path, entry("false") + "code = true\n"), ROOT)
+    with pytest.raises(ConfigError):
+        code_access_granted(write(tmp_path, entry("true") + "code = 1\n"), ROOT)
+
+
+def test_granting_and_withdrawing_source_code(tmp_path: Path) -> None:
+    file, other = tmp_path / "permissions.toml", Path("/work/other")
+    with pytest.raises(ConfigError, match="history access first"):
+        set_code_access(file, ROOT, allowed=True)
+    for root in (ROOT, other):
+        assert set_history_access(file, root, allowed=True)
+    assert set_code_access(file, ROOT, allowed=True)
+    assert not set_code_access(file, ROOT, allowed=True)
+    assert not set_history_access(file, ROOT, allowed=True)  # keeps source code access
+    assert (code_access_granted(file, ROOT), code_access_granted(file, other)) == (True, False)
+    assert set_code_access(file, ROOT, allowed=False)
+    assert history_access_granted(file, ROOT)
+    # Withdrawing everything and allowing history again does not bring source code back.
+    set_code_access(file, ROOT, allowed=True)
+    set_history_access(file, ROOT, allowed=False)
+    set_history_access(file, ROOT, allowed=True)
+    assert not code_access_granted(file, ROOT)

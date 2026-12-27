@@ -26,7 +26,7 @@ from typing import Any, ClassVar
 
 import pytest
 
-from changepulse.models import (
+from changeplus.models import (
     InvalidModelError,
     NewRun,
     ReportMode,
@@ -34,7 +34,7 @@ from changepulse.models import (
     RunStatus,
     StorageError,
 )
-from changepulse.storage import NullStore, RunResult, SQLiteStore
+from changeplus.storage import NullStore, RunResult, SQLiteStore
 from tests.conftest import CommitFactory, sha_for
 
 REF = "refs/heads/main"
@@ -82,7 +82,7 @@ def faulty() -> type[FaultyConnection]:
 
 @pytest.fixture
 def db_path(tmp_path: Path) -> Path:
-    return tmp_path / "data" / "changepulse.db"
+    return tmp_path / "data" / "changeplus.db"
 
 
 @pytest.fixture
@@ -410,7 +410,7 @@ class TestOpenAndCorruption:
         (tmp_path / "data").write_text("a file where the data folder should be")
 
         with pytest.raises(StorageError, match="cannot create the data folder") as info:
-            SQLiteStore.open(tmp_path / "data" / "changepulse.db")
+            SQLiteStore.open(tmp_path / "data" / "changeplus.db")
 
         assert isinstance(info.value.__cause__, OSError)
 

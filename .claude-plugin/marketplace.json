@@ -1,0 +1,19 @@
+{
+  "name": "changeplus",
+  "owner": { "name": "vishwaraj14" },
+  "description": "ChangePlus: evidence from your local Git history for Claude Code.",
+  "plugins": [
+    {
+      "name": "changeplus",
+      "source": "./plugins/claude-code",
+      "version": "0.2.0",
+      "description": "Investigate a repository's history, report and prepare standups from recorded commits, and draft release notes that you approve. Runs on your computer and only reads repositories you allow. Needs the changeplus-dev package from PyPI.",
+      "author": { "name": "ChangePlus contributors" },
+      "homepage": "https://github.com/vishwaraj14/changepluse/tree/main/plugins/claude-code",
+      "repository": "https://github.com/vishwaraj14/changepluse",
+      "license": "Apache-2.0",
+      "category": "development",
+      "keywords": ["git", "history", "standup", "release-notes", "changelog", "mcp"]
+    }
+  ]
+}

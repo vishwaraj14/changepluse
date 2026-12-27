@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from changepulse.core.dates import (
+from changeplus.core.dates import (
     SkewFlag,
     ZoneSource,
     activity_label,
@@ -26,7 +26,7 @@ from changepulse.core.dates import (
     start_of_day,
     system_zone_name,
 )
-from changepulse.models import ActivityDateField, DateError
+from changeplus.models import ActivityDateField, DateError
 from tests.conftest import CommitFactory, sha_for
 
 H = timedelta(hours=1)

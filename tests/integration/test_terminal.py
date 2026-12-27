@@ -9,7 +9,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from changepulse.config.paths import Paths
+from changeplus.config.paths import Paths
 from tests.integration.test_collect import commit
 from tests.security.conftest import Lab, allow
 
@@ -21,12 +21,12 @@ def test_commit_messages_are_shown_as_written(lab: Lab) -> None:
     repo, home = lab.repo(), lab.tmp / "home"
     for message in (ORDINARY, UNUSUAL):
         commit(lab, repo, message)
-    allow(Paths(home / ".config/changepulse", home / ".local/share/changepulse"), repo)
+    allow(Paths(home / ".config/changeplus", home / ".local/share/changeplus"), repo)
     env = {"HOME": str(home), "PATH": str(lab.git_path.parent), "TZ": "UTC", "TERM": "xterm",
            "COLUMNS": "200"}  # fmt: skip
 
     def run(args: tuple[str, ...], *, terminal: bool) -> str:
-        command = [sys.executable, "-m", "changepulse", *args]
+        command = [sys.executable, "-m", "changeplus", *args]
         if not terminal:
             return subprocess.run(command, cwd=repo, env=env, text=True, check=True, timeout=60,
                                   capture_output=True).stdout  # fmt: skip

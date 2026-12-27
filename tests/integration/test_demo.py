@@ -33,18 +33,18 @@ def test_the_demo_works_and_stays_in_its_folder(lab: Lab) -> None:
     assert "Real Name" not in lab.plain(demo / "shop", "log", "--format=%an %cn").stdout.decode()
     del env["GIT_DIR"]
 
-    def changepulse(*args: str) -> str:
+    def changeplus(*args: str) -> str:
         line = 'source "$1" && shift && exec "$@"'
-        command = (sys.executable, "-m", "changepulse", *args)
+        command = (sys.executable, "-m", "changeplus", *args)
         return run("bash", "-c", line, "-", str(demo / "env.sh"), *command, cwd=demo / "shop")
 
-    changepulse("init", "--yes", "--author", "Maya Rao")
-    assert "9 commits by 2 authors" in changepulse("daily")
-    assert "No changes." in changepulse("daily")
-    assert "8 commits by 2 authors" in changepulse("summary", "--from", "v1.0", "--to", "v1.1")
-    assert "Sam Cole" not in changepulse("standup", "--author", "me")
-    assert "password reset" in changepulse("search", "login")
-    assert "unclassified: 1" in changepulse("release", "--base", "v1.0", "--head", "v1.1")
+    changeplus("init", "--yes", "--author", "Maya Rao")
+    assert "9 commits by 2 authors" in changeplus("daily")
+    assert "No changes." in changeplus("daily")
+    assert "8 commits by 2 authors" in changeplus("summary", "--from", "v1.0", "--to", "v1.1")
+    assert "Sam Cole" not in changeplus("standup", "--author", "me")
+    assert "password reset" in changeplus("search", "login")
+    assert "unclassified: 1" in changeplus("release", "--base", "v1.0", "--head", "v1.1")
     assert [p.name for p in home.iterdir()] == [".gitconfig"]
 
     again = subprocess.run(("/bin/bash", str(CREATE), str(demo)), env=env, check=False,

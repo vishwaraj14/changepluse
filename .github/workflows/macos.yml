@@ -1,0 +1,28 @@
+name: macOS
+
+# Started by hand. macOS is not a supported platform yet; this shows what is missing.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  UV_LOCKED: "1"
+
+jobs:
+  test:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: brew install git
+      - run: uv sync --extra dev
+      - name: With Git from Homebrew
+        run: CHANGEPLUS_TEST_GIT="$(brew --prefix git)/bin/git" uv run --no-sync pytest
+      - name: With Apple's Git
+        if: always()
+        run: CHANGEPLUS_TEST_GIT=/usr/bin/git uv run --no-sync pytest -q

@@ -12,9 +12,9 @@ from pathlib import Path
 
 import pytest
 
-from changepulse.config.paths import Paths
-from changepulse.config.settings import StorageMode
-from changepulse.models import (
+from changeplus.config.paths import Paths
+from changeplus.config.settings import StorageMode
+from changeplus.models import (
     FileChange,
     FileStatus,
     HistoryUnavailableError,
@@ -24,8 +24,8 @@ from changepulse.models import (
     RunStatus,
     StorageError,
 )
-from changepulse.storage import NullStore, RunResult, SQLiteStore, open_store
-from changepulse.storage.db import load_migrations, migrate, schema_version
+from changeplus.storage import NullStore, RunResult, SQLiteStore, open_store
+from changeplus.storage.db import load_migrations, migrate, schema_version
 from tests.conftest import CommitFactory, sha_for
 
 REF = "refs/heads/main"
@@ -33,7 +33,7 @@ REF = "refs/heads/main"
 
 @pytest.fixture
 def store(tmp_path: Path) -> Iterator[SQLiteStore]:
-    s = SQLiteStore.open(tmp_path / "data" / "changepulse.db")
+    s = SQLiteStore.open(tmp_path / "data" / "changeplus.db")
     yield s
     s.close()
 
@@ -48,7 +48,7 @@ class TestMigrations:
         assert versions == list(range(1, len(versions) + 1))
 
     def test_fresh_database_reaches_latest(self, store: SQLiteStore, tmp_path: Path) -> None:
-        conn = sqlite3.connect(tmp_path / "data" / "changepulse.db")
+        conn = sqlite3.connect(tmp_path / "data" / "changeplus.db")
         assert schema_version(conn) == len(load_migrations())
         tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
         assert {"repositories", "commits", "file_changes", "ref_commits", "checkpoints", "runs", "audit"} <= tables
@@ -90,7 +90,7 @@ class TestMigrations:
 
     @pytest.mark.skipif(os.name != "posix", reason="POSIX permissions")
     def test_database_file_is_private(self, store: SQLiteStore, tmp_path: Path) -> None:
-        mode = stat.S_IMODE((tmp_path / "data" / "changepulse.db").stat().st_mode)
+        mode = stat.S_IMODE((tmp_path / "data" / "changeplus.db").stat().st_mode)
         assert mode == 0o600
 
 
@@ -163,7 +163,7 @@ class TestRunsAndCheckpoints:
         store.complete_run("run-1", result, now)
         start(store, "run-2", now + timedelta(days=1), repo)
         store.complete_run("run-2", result, now + timedelta(days=1))
-        conn = sqlite3.connect(tmp_path / "data" / "changepulse.db")
+        conn = sqlite3.connect(tmp_path / "data" / "changeplus.db")
         first_seen_run = conn.execute("SELECT first_seen_run_id FROM commits").fetchone()[0]
         conn.close()
         assert first_seen_run == "run-1"
@@ -265,7 +265,7 @@ class TestRunsAndCheckpoints:
             ),
             now,
         )
-        conn = sqlite3.connect(tmp_path / "data" / "changepulse.db")
+        conn = sqlite3.connect(tmp_path / "data" / "changeplus.db")
         stored, binary = conn.execute("SELECT path_bytes, is_binary FROM file_changes").fetchone()
         conn.close()
         assert stored == raw and binary == 1
@@ -287,7 +287,7 @@ class TestNullStore:
         ):
             with pytest.raises(HistoryUnavailableError) as info:
                 call()
-            assert info.value.hint and "changepulse daily --date" in info.value.hint
+            assert info.value.hint and "changeplus daily --date" in info.value.hint
 
     def test_runs_without_storing(self, tmp_path: Path, now: datetime) -> None:
         null = NullStore(tmp_path / "audit.jsonl")

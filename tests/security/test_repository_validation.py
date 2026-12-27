@@ -9,15 +9,15 @@ from pathlib import Path
 
 import pytest
 
-from changepulse.collectors import git as git_module
-from changepulse.models import (
+from changeplus.collectors import git as git_module
+from changeplus.models import (
     GitError,
     NotARepositoryError,
     RepositoryChangedError,
     UnsafeRepositoryError,
     UnsupportedRepositoryError,
 )
-from changepulse.security.paths import ConfigEntry, inspect_repository
+from changeplus.security.paths import ConfigEntry, inspect_repository
 from tests.security.conftest import Lab, Snapshot
 
 
@@ -231,7 +231,7 @@ def test_another_owner_is_refused(lab: Lab, monkeypatch: pytest.MonkeyPatch) -> 
             return os.stat_result(values)
         return info
 
-    monkeypatch.setattr("changepulse.security.paths.os.lstat", lstat)
+    monkeypatch.setattr("changeplus.security.paths.os.lstat", lstat)
     with pytest.raises(UnsafeRepositoryError, match="owned by another user"):
         lab.open(repo)
 
@@ -262,7 +262,7 @@ def test_ownership_change_after_opening_is_noticed(
         values[4] = info.st_uid + 1
         return os.stat_result(values)
 
-    monkeypatch.setattr("changepulse.security.paths.os.lstat", lstat)
+    monkeypatch.setattr("changeplus.security.paths.os.lstat", lstat)
     with pytest.raises(RepositoryChangedError):
         opened.resolve_ref("HEAD")
 

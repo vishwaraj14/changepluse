@@ -1,7 +1,7 @@
 """Shared fixtures.
 
 Every test runs under a socket guard: any attempt to open a network connection fails
-the test. ChangePulse must never touch the network.
+the test. ChangePlus must never touch the network.
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from changepulse.models import Commit, GitTimestamp, Person
+from changeplus.models import Commit, GitTimestamp, Person
 
 FIXED_NOW = datetime(2026, 12, 21, 18, 30, 0, tzinfo=UTC)
 

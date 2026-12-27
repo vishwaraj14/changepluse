@@ -13,7 +13,7 @@ def inline(tokens: list[Token]) -> list[Token]:
 
 
 def assert_no_foreign_markup(text: str) -> None:
-    """No link, image or HTML: ChangePulse's reports never contain them."""
+    """No link, image or HTML: ChangePlus's reports never contain them."""
     tokens = GITHUB.parse(text)
     kinds = {token.type for token in [*tokens, *inline(tokens)]}
     assert not kinds & {"link_open", "image", "html_inline", "html_block", "s_open", "fence"}

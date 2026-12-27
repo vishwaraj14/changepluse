@@ -13,7 +13,7 @@ cd changepluse
 uv sync --extra dev
 ```
 
-Run your working copy with `uv run changepulse`. To keep your own settings and history out of it, use
+Run your working copy with `uv run changeplus`. To keep your own settings and history out of it, use
 the [demo project](docs/getting-started.md).
 
 ## Check your change
@@ -21,10 +21,10 @@ the [demo project](docs/getting-started.md).
 ```sh
 uv run ruff check .
 uv run mypy
-CHANGEPULSE_TEST_GIT=/usr/bin/git uv run pytest
+CHANGEPLUS_TEST_GIT=/usr/bin/git uv run pytest
 ```
 
-`CHANGEPULSE_TEST_GIT` lists the git programs to test with, separated by `:`. Without it, the tests in
+`CHANGEPLUS_TEST_GIT` lists the git programs to test with, separated by `:`. Without it, the tests in
 `tests/compat` are skipped. The tests create their own repositories and do not use the network, your
 settings or your Git configuration.
 
@@ -35,13 +35,18 @@ settings or your Git configuration.
 | `tests/security` | Hostile repositories and environments |
 | `tests/compat` | What git itself does, on every version you list |
 
-## Rules that keep ChangePulse safe
+If you change something in `plugins/claude-code` or `.claude-plugin`, and have Claude Code, also run
+`claude plugin validate . --strict` and `claude plugin validate plugins/claude-code --strict`.
 
-- **Git runs only through** `src/changepulse/collectors/git.py`. A new Git command or option needs a
+Maintainers: [Releasing](docs/releasing.md) has the steps for a new version.
+
+## Rules that keep ChangePlus safe
+
+- **Git runs only through** `src/changeplus/collectors/git.py`. A new Git command or option needs a
   security test.
 - **Analyzed repositories are never written to**, and none of their code, hooks or configured programs
   run.
-- **ChangePulse opens no network connection.**
+- **ChangePlus opens no network connection.**
 - **Nothing is invented.** Reports contain what Git recorded. If something is unknown, say so.
 - **MCP tools cannot approve a release or give access**, and never take a path.
 - **An integration is called tested** only after it was used in the real application.

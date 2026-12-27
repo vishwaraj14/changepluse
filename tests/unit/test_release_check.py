@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from changepulse.core.release_check import check_text, check_wording
-from changepulse.core.release_model import (
+from changeplus.core.release_check import check_text, check_wording
+from changeplus.core.release_model import (
     Audience,
     Change,
     Entry,

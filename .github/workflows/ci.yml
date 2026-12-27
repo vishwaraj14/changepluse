@@ -34,10 +34,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.11", "3.12", "3.13"]
+        python: ["3.11", "3.12", "3.13", "3.14", "3.15"]
     env:
       UV_PYTHON: ${{ matrix.python }}
-      CHANGEPULSE_TEST_GIT: /usr/bin/git
+      CHANGEPLUS_TEST_GIT: /usr/bin/git
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -46,6 +46,12 @@ jobs:
       - run: git --version
       - run: uv sync --extra dev
       - run: uv run --no-sync pytest
+      - name: Without the optional parsers
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/without-parsers
+        run: |
+          uv sync --extra dev --no-install-package tree-sitter
+          uv run --no-sync pytest -q
 
   install:
     # The steps of the installation guide, then a first report on the demo project.
@@ -57,14 +63,24 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv build
-      - run: uv tool install dist/changepulse_dev-*.whl
+      - run: uv tool install dist/changeplus_dev-*.whl
       - run: |
           export PATH="$(uv tool dir --bin):$PATH"
-          changepulse --version
+          changeplus --version
           examples/demo/create.sh "$RUNNER_TEMP/demo"
           source "$RUNNER_TEMP/demo/env.sh"
           cd "$RUNNER_TEMP/demo/shop"
-          changepulse init --yes --author "Maya Rao"
-          changepulse daily
-          changepulse standup --author me
-          changepulse release --base v1.0 --head v1.1 --audience customer
+          changeplus init --yes --author "Maya Rao"
+          changeplus daily
+          changeplus standup --author me
+          changeplus init --yes --code
+          changeplus changes --last 3
+          changeplus index
+          changeplus search --indexed login
+          changeplus release --base v1.0 --head v1.1 --audience customer
+      - name: The command of version 0.1.0 (this package is not published)
+        run: |
+          uv build compat/changepulse-dev --out-dir dist
+          uv venv "$RUNNER_TEMP/compat"
+          uv pip install --python "$RUNNER_TEMP/compat" dist/changeplus_dev-*.whl dist/changepulse_dev-*.whl
+          "$RUNNER_TEMP/compat/bin/changepulse" --version

@@ -1,0 +1,28 @@
+# NOT PUBLISHED: the distribution of ChangePlus is changeplus-dev. PyPI refuses packages with the
+# "Private ::" classifier below. This one installs changeplus-dev and forwards the 0.1.0 command to it.
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "changepulse-dev"
+version = "0.2.0"
+description = "Compatibility package for ChangePlus 0.1.0, not published. Install changeplus-dev."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+classifiers = ["Private :: Do Not Upload"]
+authors = [{ name = "ChangePlus contributors" }]
+dependencies = ["changeplus-dev>=0.2.0"]
+
+[project.urls]
+Homepage = "https://github.com/vishwaraj14/changepluse"
+
+[project.scripts]
+changepulse = "changepulse.__main__:main"
+
+[project.optional-dependencies]
+code-intelligence = ["changeplus-dev[code-intelligence]>=0.2.0"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/changepulse"]

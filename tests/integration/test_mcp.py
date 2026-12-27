@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import re
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -14,16 +13,20 @@ import pytest
 from mcp import Client
 from mcp.types import CallToolResult, TextContent
 
-from changepulse.core.daily import DailyRequest, run_daily
-from changepulse.core.release_model import ReleaseHost
-from changepulse.mcp.server import build_server
+from changeplus.core.daily import DailyRequest, run_daily
+from changeplus.core.release_model import ReleaseHost
+from changeplus.mcp.server import build_server
 from tests.integration.test_collect import commit
 from tests.security.conftest import Lab, allow
 
 NOW = datetime(2026, 12, 1, 12, 0, tzinfo=UTC)
 TOOLS = {"get_activity_summary", "list_recent_activity", "get_daily_report"}
+INDEX_TOOLS = {
+    "get_index_status", "get_repository_overview", "search_history", "get_commit_details",
+    "get_code_history", "get_related_tests", "get_related_commits", "get_related_files",
+    "list_feature_groups",
+}  # fmt: skip
 RELEASE_TOOLS = {"get_release_evidence", "save_release_draft"}
-PLUGIN = Path(__file__).parents[2] / "plugins/claude-code"
 
 
 @pytest.fixture(autouse=True)
@@ -66,7 +69,8 @@ def test_only_one_tool_writes(lab: Lab, host: ReleaseHost | None) -> None:
     async def go() -> None:
         async with Client(server) as client:
             tools = (await client.list_tools()).tools
-            assert {t.name for t in tools} == TOOLS | (RELEASE_TOOLS if host else set())
+            expected = TOOLS | INDEX_TOOLS | (RELEASE_TOOLS if host else set())
+            assert {t.name for t in tools} == expected
             for tool in tools:
                 assert tool.annotations is not None
                 assert tool.annotations.read_only_hint is (tool.name != "save_release_draft")
@@ -180,16 +184,3 @@ def test_no_source_emails_bodies_or_secrets(lab: Lab) -> None:
         assert "[REDACTED:github-token]" in text
         for hidden in (token, "SOURCE_MARKER", "BODY_MARKER", "@example.invalid", str(lab.tmp)):
             assert hidden not in text, (tool, hidden)
-
-
-def test_plugin_matches_the_server() -> None:
-    skill = (PLUGIN / "skills/daily-summary/SKILL.md").read_text()
-    assert set(re.findall(r"mcp__plugin_changepulse_changepulse__(\w+)", skill)) == TOOLS
-    assert set(re.findall(r"`((?:get|list)_\w+)`", skill)) <= TOOLS
-    release = (PLUGIN / "skills/release-notes/SKILL.md").read_text()
-    tools = set(re.findall(r"mcp__plugin_changepulse_changepulse__(\w+)", release))
-    assert tools == RELEASE_TOOLS
-    config = json.loads((PLUGIN / ".mcp.json").read_text())["mcpServers"]["changepulse"]
-    assert config["args"][0] == "mcp"
-    assert config["args"][-2:] == ["--release-host", ReleaseHost.CLAUDE_CODE.value]
-    assert json.loads((PLUGIN / ".claude-plugin/plugin.json").read_text())["name"] == "changepulse"

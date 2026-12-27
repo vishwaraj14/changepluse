@@ -9,7 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from changepulse.collectors.git import (
+from changeplus.analysis.languages import CODE_PATHS
+from changeplus.collectors.git import (
     LOG_FORMAT,
     REF_FORMAT,
     GitLimits,
@@ -17,8 +18,9 @@ from changepulse.collectors.git import (
     _environment,
     open_repository,
 )
-from changepulse.config.paths import Paths
-from changepulse.models import (
+from changeplus.collectors.patches import PATCH
+from changeplus.config.paths import Paths
+from changeplus.models import (
     GitCommandRefusedError,
     GitError,
     GitOutputLimitError,
@@ -116,6 +118,19 @@ REFUSED: list[tuple[str, tuple[str, ...], list[str] | None]] = [
     ("log", LOG, None), ("log", LOG, ["--all"]), ("log", LOG, [A, "--output=/tmp/x"]),
     ("log", LOG, [A + "\n--all"]), ("log", LOG, [A[:12]]), ("log", LOG, [A, A]),
     ("cat-file", ("-t", A), [A]),
+    # source code: any file outside the fixed list of source file names
+    ("diff-tree", (*PATCH, "--stdin"), [A]), ("diff-tree", (*PATCH, A, B), None),
+    ("diff-tree", (*PATCH, "--stdin", "--"), [A]),
+    ("diff-tree", (*PATCH, "--stdin", "--", ".env"), [A]),
+    ("diff-tree", (*PATCH, "--stdin", "--", *CODE_PATHS[1:]), [A]),
+    ("diff-tree", (*PATCH, "--stdin", "--", *CODE_PATHS, ":(glob)**"), [A]),
+    ("diff-tree", (*PATCH, "--stdin", "--", ":(glob)**", *CODE_PATHS), [A]),
+    ("diff-tree", (*NUMSTAT, "--stdin", "-p"), [A]),
+    ("diff-tree", (*(o for o in PATCH if o != "--no-ext-diff"), "--stdin", "--", *CODE_PATHS), [A]),
+    ("cat-file", ("--batch",), None), ("cat-file", ("--batch",), ["HEAD:.env"]),
+    ("ls-tree", ("-r", "-z", "--full-tree", "HEAD"), None), ("ls-tree", ("-r", "-z", A), None),
+    ("ls-tree", ("-r", "-z", "--full-tree", A, "folder"), None), ("ls-tree", (A,), None),
+    ("cat-file", ("--batch", "--textconv"), [A]), ("cat-file", ("-p", A), None),
 ]  # fmt: skip
 
 
@@ -141,7 +156,7 @@ def test_history_needs_access_and_checks_do_not(bench: Bench) -> None:
         with pytest.raises(SetupRequiredError) as caught:
             call()
         assert caught.value.code == "setup_required"
-        assert "changepulse init" in str(caught.value)
+        assert "changeplus init" in str(caught.value)
     assert bench.log.read_text() == ""
 
 

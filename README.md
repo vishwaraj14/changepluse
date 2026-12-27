@@ -63,9 +63,6 @@ changes them.
 >
 > *(shortened)*
 
-> **ChangePlus was called ChangePulse** before version 0.2.0. Your settings and reports come along: see
-> [Moving from ChangePulse](docs/installation.md#moving-from-changepulse).
-
 ## Install
 
 You need Linux, git and [uv](https://docs.astral.sh/uv/getting-started/installation/). uv also
@@ -114,7 +111,7 @@ afterwards.
 | `changeplus index` | Makes or updates an [index](docs/index-search.md) of what every commit changed |
 | `changeplus backup` | Copies the database, lists the copies, or [puts one back](docs/index-search.md#backups) |
 | `changeplus release --base v1.0` | Drafts release notes for everything after `v1.0` |
-| `changeplus migrate` | Copies settings and history from [ChangePulse](docs/installation.md#moving-from-changepulse), the old name |
+| `changeplus migrate` | Copies settings and history from version 0.1.0. The first command does it too |
 | `changeplus mcp` | Serves the allowed repositories to an AI coding assistant |
 
 The reporting commands accept `--format json`. Most accept `--author me` for only your commits and

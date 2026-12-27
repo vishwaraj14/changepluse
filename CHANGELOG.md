@@ -5,18 +5,23 @@ Changes that users of ChangePlus will notice. The format follows
 
 ## 0.2.0 (not released)
 
-### New name
+### Upgrade from 0.1.0
 
-ChangePulse is now called **ChangePlus**. The existing commands, options, MCP tools and reports are the same.
+```sh
+uv tool uninstall changepulse-dev
+uv tool install changeplus-dev
+changeplus summary
+```
 
-- The package is `changeplus-dev` and the command is `changeplus`. See
-  [Moving from ChangePulse](docs/installation.md#moving-from-changepulse).
+- The package is `changeplus-dev` and the command is `changeplus`. Commands, options, MCP tools and reports work
+  as before.
 - The first command copies your settings, permissions, history and reports to the new folders, and keeps
   a backup of the database. The old folders are not deleted. `migrate` shows what was done.
-- `changepulse-dev` remains as a small package that forwards the old command.
-- In Claude Code, the plugin and its skills are called `changeplus`. If you allowed its tools by name,
+- Scripts and assistants that start the 0.1.0 command can stay as they are if you upgrade that package instead.
+  [Details, and how to go back](compat/changepulse-dev/README.md).
+- In Claude Code, install the [plugin](plugins/claude-code/README.md#install). If you allowed its tools by name,
   allow them again under `mcp__plugin_changeplus_changeplus__`.
-- In JSON reports, `generator.name` is now `changeplus`.
+- In JSON reports, `generator.name` is `changeplus`.
 
 ### Added
 

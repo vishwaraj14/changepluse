@@ -1,4 +1,4 @@
-# The last releases under the old name. They only install changeplus-dev and forward to it, so that
+# For people who have version 0.1.0. It only installs changeplus-dev and forwards to it, so that
 # `uv tool upgrade changepulse-dev` and settings that start `changepulse mcp` keep working.
 [build-system]
 requires = ["hatchling>=1.24"]
@@ -7,7 +7,7 @@ build-backend = "hatchling.build"
 [project]
 name = "changepulse-dev"
 version = "0.2.0.dev0"
-description = "ChangePulse is now ChangePlus. This package installs changeplus-dev and forwards to it."
+description = "Compatibility package for users of ChangePlus 0.1.0. New users install changeplus-dev."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"

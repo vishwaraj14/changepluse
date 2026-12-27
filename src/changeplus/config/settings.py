@@ -247,7 +247,7 @@ def lower_evidence_level(granted: EvidenceLevel, requested: EvidenceLevel | None
 # ---------------------------------------------------------------------------
 
 REPO_CONFIG_NAME = ".changeplus.toml"
-_OLD_REPO_CONFIG_NAME = ".changepulse.toml"  # used if there is no new one
+_OLD_REPO_CONFIG_NAME = ".changepulse.toml"  # from version 0.1.0; used if there is no new one
 _RULE_KEYS = {"path", "keyword", "category", "area", "label"}
 MAX_REPO_RULES = 500
 MAX_RULE_TEXT = 200
@@ -331,8 +331,8 @@ def repo_config_from_mapping(raw: Mapping[str, Any]) -> RepoConfig:
 
 
 def load_repo_config(repo_root: Path) -> RepoConfig:
-    """Read ``.changeplus.toml`` from a repository's work tree, read-only. The old name,
-    ``.changepulse.toml``, still works.
+    """Read ``.changeplus.toml`` from a repository's work tree, read-only. The name
+    from version 0.1.0, ``.changepulse.toml``, still works.
 
     Symbolic links are not followed. Any problem is a warning; this never raises for
     bad repository content, so a hostile file cannot stop a run.

@@ -7,7 +7,7 @@ import sys
 from changeplus.cli.main import main as changeplus
 
 _HINT = (
-    "ChangePulse is now called ChangePlus. This command still works. To switch, run:\n"
+    "This command still works, and starts ChangePlus. To switch to the current package, run:\n"
     "  uv tool uninstall changepulse-dev && uv tool install changeplus-dev\n"
 )
 

@@ -2,7 +2,7 @@ name: Publish to PyPI
 
 # Started by hand: Actions > Publish to PyPI > Run workflow. PyPI trusts this file and the "pypi"
 # environment of this repository (Trusted Publishing), so there is no token to store.
-# changepulse-dev is the old name: a small package that needs changeplus-dev, so publish that first.
+# changepulse-dev is for users of version 0.1.0: a small package that needs changeplus-dev, so publish that first.
 on:
   workflow_dispatch:
     inputs:

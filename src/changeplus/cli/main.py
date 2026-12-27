@@ -90,7 +90,7 @@ def _day(text: str | None) -> date | None:
 
 
 def _paths() -> Paths:
-    """ChangePlus's folders. The first time, they get what ChangePulse, its old name, kept."""
+    """ChangePlus's folders. The first time, they get what version 0.1.0 kept."""
     paths = Paths.default()
     _tell(bring_over(old_paths(), paths, now=utc_now()))
     return paths
@@ -99,7 +99,7 @@ def _paths() -> Paths:
 def _tell(done: Migration) -> None:
     if not done.happened:
         return
-    lines = ["ChangePulse is now called ChangePlus. The following was copied:"]
+    lines = ["ChangePlus copied what version 0.1.0 kept:"]
     if done.settings_from is not None:
         lines.append(f"  settings and permissions, from {done.settings_from}")
     if done.data_from is not None:
@@ -725,7 +725,7 @@ def release(
 
 @app.command()
 def migrate() -> None:
-    """Copy settings and history from ChangePulse, the old name. The first command does this too."""
+    """Copy settings and history from version 0.1.0. The first command does this too."""
     with _errors():
         paths, old = Paths.default(), old_paths()
         done = bring_over(old, paths, now=utc_now())
@@ -740,7 +740,7 @@ def migrate() -> None:
             typer.echo("Nothing was copied: ChangePlus already has settings or history of its own, "
                        "and the two are not merged.")  # fmt: skip
         else:
-            typer.echo("There is nothing from ChangePulse to copy.")
+            typer.echo("There is nothing from version 0.1.0 to copy.")
 
 
 @app.command()

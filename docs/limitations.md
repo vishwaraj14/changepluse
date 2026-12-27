@@ -58,10 +58,10 @@ What ChangePlus cannot do, and what its reports do not prove.
 - "Only you can approve" protects against mistakes, not against a hostile program that runs as your
   user. Such a program could imitate a terminal.
 
-## Moving from ChangePulse
+## Upgrading from version 0.1.0
 
 - Only data on Linux was tested. Links inside the old reports folder are not copied, and are named.
-- If you used both programs, their histories are not merged.
+- If you used both versions, their histories are not merged.
 
 ## Privacy
 

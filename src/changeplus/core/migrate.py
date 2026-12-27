@@ -1,4 +1,4 @@
-"""Bringing over what ChangePulse, the former name of ChangePlus, kept.
+"""Bringing over what version 0.1.0 kept in its own folders.
 
 The old folders are only read. Everything is built in a temporary folder next to the new one, which
 then gets its final name in one step. An interrupted copy therefore leaves nothing that is used, and
@@ -93,7 +93,7 @@ def migrate(old: Paths, new: Paths, *, now: datetime) -> Migration:
     except (OSError, sqlite3.Error, ChangePlusError) as exc:
         why = exc.message if isinstance(exc, ChangePlusError) else str(exc)
         raise StorageError(
-            f"what ChangePulse kept could not be copied: {why}",
+            f"what version 0.1.0 kept could not be copied: {why}",
             hint=f"nothing in {old.data_dir} was changed. Fix the problem and run the command "
             "again, or move that folder aside to start with an empty history",
         ) from exc

@@ -1,4 +1,4 @@
-"""What ChangePulse, the old name, kept is brought over, and the old folders stay as they are."""
+"""What version 0.1.0 kept is brought over, and the old folders stay as they are."""
 
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from changeplus.cli.main import app
 from changeplus.config.paths import Paths
 from changeplus.config.permissions import code_access_granted, history_access_granted
 from changeplus.config.settings import Settings, load_repo_config
@@ -321,7 +322,7 @@ def test_the_first_command_brings_everything_over(
     repo = old_home()
     first = shell("search", "commit", "--repo", repo, "--format", "json")
     assert len(json.loads(first.stdout)["results"][0]["commits"]) == 3, "output stays clean"
-    assert "ChangePulse is now called ChangePlus" in first.stderr
+    assert "ChangePlus copied what version 0.1.0 kept" in first.stderr
     assert str(old_paths().data_dir) in first.stderr
     second = shell("report", "--repo", repo)
     assert "3 commits" in second.stdout
@@ -333,7 +334,7 @@ def test_the_first_command_brings_everything_over(
 def test_the_command_says_why_nothing_was_copied(
     lab: Lab, shell: Shell, old_home: Callable[[], Path]  # noqa: F811
 ) -> None:
-    assert "nothing from ChangePulse" in shell("migrate").stdout
+    assert "nothing from version 0.1.0" in shell("migrate").stdout
     old_home()
     assert "history, reports and releases" in shell("migrate").stderr
     (Paths.default().data_dir / RECORD).unlink()
@@ -369,3 +370,13 @@ def test_the_old_repository_settings_file_still_works(tmp_path: Path) -> None:
     assert load_repo_config(tmp_path).labels == ("old",)
     (tmp_path / ".changeplus.toml").write_text('labels = ["new"]\n')
     assert load_repo_config(tmp_path).labels == ("new",)
+
+
+def test_no_help_text_has_another_product_name(shell: Shell) -> None:  # noqa: F811
+    names = [command.name or command.callback.__name__ for command in app.registered_commands
+             if command.callback]  # fmt: skip
+    assert "migrate" in names
+    for args in ([], *([name.replace("_", "-")] for name in names)):
+        text = shell(*args, "--help").stdout
+        assert "Usage: " in text
+        assert "changepulse" not in text.casefold()

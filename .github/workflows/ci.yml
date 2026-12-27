@@ -78,9 +78,9 @@ jobs:
           changeplus index
           changeplus search --indexed login
           changeplus release --base v1.0 --head v1.1 --audience customer
-      - name: The old command name
+      - name: The command of version 0.1.0
         run: |
           uv build compat/changepulse-dev --out-dir dist
-          uv venv "$RUNNER_TEMP/old-name"
-          uv pip install --python "$RUNNER_TEMP/old-name" dist/changeplus_dev-*.whl dist/changepulse_dev-*.whl
-          "$RUNNER_TEMP/old-name/bin/changepulse" --version
+          uv venv "$RUNNER_TEMP/compat"
+          uv pip install --python "$RUNNER_TEMP/compat" dist/changeplus_dev-*.whl dist/changepulse_dev-*.whl
+          "$RUNNER_TEMP/compat/bin/changepulse" --version

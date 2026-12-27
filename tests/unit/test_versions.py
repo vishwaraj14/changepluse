@@ -18,6 +18,8 @@ def test_the_forwarding_package_has_the_same_version() -> None:
     assert (new["name"], old["name"]) == ("changeplus-dev", "changepulse-dev")
     assert old["version"] == new["version"]
     assert old["dependencies"] == [f"changeplus-dev>={new['version']}"]
+    extra = old["optional-dependencies"]["code-intelligence"]
+    assert extra == [f"changeplus-dev[code-intelligence]>={new['version']}"]
     # uv refuses to install a tool whose command another tool already has.
     assert set(new["scripts"]) == {"changeplus"}
     assert set(old["scripts"]) == {"changepulse"}

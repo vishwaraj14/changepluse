@@ -44,22 +44,36 @@ def test_links_and_paths(page: Path) -> None:
     assert not re.search(r"(/home/|/Users/|[A-Z]:\\)\w", text), "a path from someone's computer"
 
 
-def test_the_old_name_is_only_where_it_is_needed() -> None:
-    """For moving from it, and in the history of 0.1.0."""
-    expected = {
-        ".github/workflows/ci.yml", ".github/workflows/publish.yml", "CHANGELOG.md",
-        "CONTRIBUTING.md", "README.md", "docs/architecture.md", "docs/installation.md",
-        "docs/limitations.md", "plugins/claude-code/README.md", "src/changeplus/cli/main.py",
-        "src/changeplus/config/settings.py", "src/changeplus/core/migrate.py",
-        "tests/integration/test_migrate.py", "tests/unit/test_versions.py",
-    }  # fmt: skip
-    top = ("*.md", "*.toml", ".agents/**/*", ".github/**/*", "docs/**/*", "examples/**/*",
-           "plugins/**/*", "src/**/*", "tests/**/*")  # fmt: skip
+def _published() -> dict[str, str]:
+    """Every file that goes to GitHub or PyPI, without the tests."""
+    top = ("*.md", "*.toml", ".agents/**/*", ".claude-plugin/*", ".github/**/*", "compat/**/*",
+           "docs/**/*", "examples/**/*", "plugins/**/*", "src/**/*")  # fmt: skip
     files = {f for pattern in top for f in ROOT.glob(pattern)
              if f.is_file() and "__pycache__" not in f.parts}  # fmt: skip
-    old = re.compile(rb"change[-_ ]?pulse", re.I)
-    found = {f.relative_to(ROOT).as_posix() for f in files if old.search(f.read_bytes())}
-    assert found <= expected, found - expected
+    return {f.relative_to(ROOT).as_posix(): f.read_text(errors="replace") for f in files}
+
+
+def test_the_product_has_one_name() -> None:
+    """The names of 0.1.0's package, command and folders stay only where its users need them."""
+    needed = {
+        ".github/workflows/ci.yml": "tests the compatibility package",
+        ".github/workflows/publish.yml": "publishes the compatibility package",
+        "CHANGELOG.md": "how to upgrade from 0.1.0, and where 0.1.0 is",
+        "compat/changepulse-dev/README.md": "the compatibility package",
+        "compat/changepulse-dev/pyproject.toml": "the compatibility package",
+        "compat/changepulse-dev/src/changepulse/__main__.py": "the compatibility package",
+        "src/changeplus/config/settings.py": "reads a file that 0.1.0's users have",
+        "src/changeplus/core/migrate.py": "reads the folders of 0.1.0",
+    }
+    found = {name for name, text in _published().items()
+             if re.search(r"change[-_ ]?pulse", text, re.I)}  # fmt: skip
+    assert found == set(needed)
+    for name, text in _published().items():
+        assert not re.search(r"Change[-_ ]?Pulse|CHANGE[-_ ]?PULSE", text), name
+        assert not re.search(
+            r"(formerly|previously) (known|called|named)|is now (called )?ChangePlus|"
+            r"\b(old|new|former) name of (the product|ChangePlus)|was called", text, re.I,
+        ), name  # fmt: skip
 
 
 def test_all_pages_are_found() -> None:

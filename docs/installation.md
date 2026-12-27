@@ -51,41 +51,10 @@ uv build
 uv tool install dist/changeplus_dev-*.whl
 ```
 
-## Moving from ChangePulse
+## Upgrade from version 0.1.0
 
-ChangePlus was called ChangePulse before version 0.2.0. It is the same product.
-
-```sh
-uv tool uninstall changepulse-dev
-uv tool install changeplus-dev
-changeplus summary
-```
-
-The first `changeplus` command copies what ChangePulse kept, and tells you so:
-
-| From | To |
-|---|---|
-| `~/.config/changepulse` | `~/.config/changeplus` |
-| `~/.local/share/changepulse` | `~/.local/share/changeplus` |
-| `changepulse.db` | `changeplus.db`, and an unchanged copy in `backups/` |
-
-- **The old folders stay.** ChangePlus reads them once and does not change your files in them. SQLite may
-  leave two small helper files (`-shm`, `-wal`) next to the old database. Delete the old folders yourself
-  when you no longer need them.
-- **It happens once.** If a new data folder exists, nothing is copied. If something goes wrong, nothing
-  half-done is used, and the next command tries again. `changeplus migrate` shows what was done.
-- **To start the copy again,** move both new folders away and run `changeplus migrate`.
-- **To go back,** run `uv tool uninstall changeplus-dev` and `uv tool install changepulse-dev==0.1.0`. It
-  continues where it was when you moved. What you did with ChangePlus since then is not in it.
-- **Do not use both.** Each has its own history after the copy, and they are not merged.
-
-If you upgrade `changepulse-dev` instead, the `changepulse` command keeps working and starts ChangePlus.
-Your AI assistant's settings can stay as they are, as long as that package is installed. To move them,
-write `changeplus` where they say `changepulse`. In Claude Code, install the
-[new plugin](../plugins/claude-code/README.md#install); tools you allowed by name need to be allowed again,
-because the plugin's name is part of theirs.
-
-A `.changepulse.toml` file in a repository is still read if there is no `.changeplus.toml`.
+Follow the [upgrade steps](../CHANGELOG.md#upgrade-from-010). Your settings, permissions, history and reports are
+copied by the first command, and nothing is deleted.
 
 ## Allow a repository and make a report
 

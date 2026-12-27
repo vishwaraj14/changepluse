@@ -166,10 +166,10 @@ index are described [below](#questions-from-an-ai-client).
   not told apart.
 - The MCP package brings web server and cryptography libraries that ChangePlus does not use.
 
-## The old name
+## Data from version 0.1.0
 
-ChangePlus was called ChangePulse up to 0.1.0. `core/migrate.py` copies its folders the first time a
-command needs them:
+Version 0.1.0 kept its files in other folders. `core/migrate.py` copies them the first time a command needs
+them:
 
 ```
 old folders, read-only ─► temporary folder next to the new one ─► checks ─► one rename ─► new folder
@@ -182,9 +182,9 @@ old folders, read-only ─► temporary folder next to the new one ─► checks
 - Settings are copied before data, so a finished data folder means that everything is done. Permissions
   that were withdrawn later therefore cannot come back.
 - A permissions file that other users could write is refused, not copied.
-- `migrated-from-changepulse.json` in the data folder records the time, the rows and the backup.
+- A small JSON file in the data folder records the time, the rows and the backup.
 
-The old command is a package of its own, `compat/changepulse-dev`. It is not part of `changeplus-dev`,
+The command of version 0.1.0 is a package of its own, in `compat/`. It is not part of `changeplus-dev`,
 because uv refuses to install a tool whose command another tool already has.
 
 ## Changed functions and classes

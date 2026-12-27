@@ -38,9 +38,6 @@ claude plugin install changeplus@changeplus
 
 Then start Claude Code in the project. `/mcp` shows whether the server runs.
 
-If you used the plugin under its old name, `changepulse`, and allowed its tools by name, allow them again under
-`mcp__plugin_changeplus_changeplus__`.
-
 ## Ask
 
 | Skill | Ask, for example |

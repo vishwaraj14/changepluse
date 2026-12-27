@@ -47,7 +47,7 @@ different.
 | File | Value |
 |---|---|
 | `pyproject.toml` | `version` |
-| `compat/changepulse-dev/pyproject.toml` | `version`, and the version in `dependencies` |
+| `pyproject.toml` of the package in `compat/` | `version`, and the version of `changeplus-dev` in both places |
 | `plugins/claude-code/.claude-plugin/plugin.json` | `version` |
 | `.claude-plugin/marketplace.json` | `version` of the plugin |
 | `uv.lock` | Run `uv lock` |
@@ -56,7 +56,7 @@ A final version is written the same everywhere: `0.2.0`. Others are not: `0.2.0.
 are `0.2.0-dev.0` and `0.2.0-rc.1` in the two JSON files.
 
 Use the next patch version for corrections, and the next minor version for new features or for changes that
-users have to react to. `compat/changepulse-dev` is the package that forwards the old command name.
+users have to react to. The package in `compat/` keeps the command of version 0.1.0 working.
 
 Publish the package on PyPI before the plugin reaches the `main` branch: the plugin's users install the package
 first.
